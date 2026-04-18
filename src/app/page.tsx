@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { Check, Lock, Settings2, Users } from 'lucide-react';
+import { ArrowRight, Check, Library, LogIn, Lock, Settings2, Users } from 'lucide-react';
 import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
 import { ApiKeySetup } from '@/components/ApiKeySetup';
+import { useSession } from '@/hooks/use-session';
 
 export default function Home() {
   const apiKey = useApiKeyStore((s) => s.apiKey);
@@ -80,27 +81,46 @@ export default function Home() {
 }
 
 function KeyReadyPanel() {
+  const session = useSession();
+  const user = session.data?.user ?? null;
+  const isSignedIn = Boolean(user);
+
   return (
     <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/20 p-6 sm:p-8">
       <div className="flex items-center gap-3">
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
           <Check className="h-4 w-4" aria-hidden="true" />
         </div>
-        <h2 className="text-lg font-semibold">Your API key is ready.</h2>
+        <h2 className="text-lg font-semibold">
+          {isSignedIn && user?.displayName
+            ? `Signed in as ${user.displayName}`
+            : 'Your API key is ready.'}
+        </h2>
       </div>
       <p className="mt-3 text-sm text-zinc-400">
-        Next step: sign in with Steam so we know who you are. Coming in the next release.
+        {isSignedIn
+          ? 'Open your library to browse your games — squad matching lands next.'
+          : 'Next step: sign in with Steam so we can identify you.'}
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          className="inline-flex cursor-not-allowed items-center justify-center rounded-md border border-zinc-700 bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-400"
-          title="Steam sign-in lands in Session 3"
-        >
-          Sign in with Steam
-        </button>
+        {isSignedIn ? (
+          <Link
+            href="/library"
+            className="inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-sky-400"
+          >
+            <Library className="h-4 w-4" aria-hidden="true" />
+            Open your library
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        ) : (
+          <a
+            href="/api/auth/signin"
+            className="inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-sky-400"
+          >
+            <LogIn className="h-4 w-4" aria-hidden="true" />
+            Sign in with Steam
+          </a>
+        )}
         <Link
           href="/settings"
           className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 px-4 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-900"
