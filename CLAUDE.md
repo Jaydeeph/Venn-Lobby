@@ -1,1 +1,186 @@
 @AGENTS.md
+
+# VennLobby
+
+## Project Overview
+
+A web app where Steam users connect their accounts, select friends, and get
+intelligent game recommendations from shared libraries — weighted by playtime,
+genre preferences, recency, and multiplayer compatibility. Eliminates the
+"so what should we play?" conversation by finding the Venn diagram centre of
+a friend group's gaming preferences.
+
+## Tech Stack (installed versions)
+
+- **Next.js 16.2.4** (App Router, TypeScript strict) — note: Next 16 renames
+  middleware to **Proxy** (`proxy.ts`) and `cookies()` is async (`await cookies()`)
+- **React 19.2** — use `useActionState`, async server components
+- **Tailwind 4** (`@tailwindcss/postcss`)
+- **PostgreSQL via Neon** (`@neondatabase/serverless` HTTP driver)
+- **Drizzle ORM 0.45** with **drizzle-kit 0.31** for migrations
+- **Zustand 5** (client state), **@tanstack/react-query 5** (server state)
+- **lucide-react** (icons)
+- **Auth library**: TBD in Phase 1 (see "Open decisions")
+
+## Key Architecture Decision: User-Provided API Keys
+
+Users provide their own Steam Web API key. It lives in browser `localStorage`
+and is sent to our API routes via the `X-Steam-API-Key` header. The server
+uses it to proxy Steam API calls but **NEVER persists it**.
+
+Consequences:
+- Each user gets their own 100K/day Steam rate budget
+- Server stores zero credentials → zero credential-liability risk
+- The shared `game_metadata` cache in Neon benefits everyone, because Steam
+  Store API and SteamSpy don't require API keys
+
+## Project Structure
+
+```
+src/
+├── app/                    # Next.js App Router
+│   ├── api/                # Route Handlers
+│   │   ├── auth/           # Steam OpenID
+│   │   ├── library/        # Game library endpoints
+│   │   ├── friends/        # Friend list endpoints
+│   │   ├── enrich/         # Metadata enrichment (no API key)
+│   │   └── recommend/      # Recommendation algorithm
+│   ├── library/            # Library view page
+│   ├── squad/              # Friend selection page
+│   ├── results/            # Results display page
+│   └── settings/           # API key management
+├── lib/
+│   ├── steam-api.ts        # Server-side Steam API proxy
+│   ├── api-client.ts       # Client fetch wrapper (attaches API key header)
+│   ├── rate-limiter.ts     # Token bucket (server-side, GLOBAL)
+│   ├── db/
+│   │   ├── schema.ts       # Drizzle schema
+│   │   └── index.ts        # Neon client
+│   └── algorithm/
+│       ├── intersection.ts
+│       ├── preference-profile.ts
+│       ├── group-score.ts
+│       └── explain.ts
+├── components/
+│   ├── GameCard.tsx
+│   ├── FriendSelector.tsx
+│   ├── ScoreBar.tsx
+│   ├── FilterControls.tsx
+│   ├── PreferenceSliders.tsx
+│   └── ApiKeySetup.tsx
+├── stores/
+│   └── api-key.ts          # Zustand store wrapping localStorage
+└── types/
+    └── steam.ts            # Shared TypeScript interfaces
+```
+
+## Coding Conventions
+
+- TypeScript strict mode throughout
+- British English in user-facing strings; American English in code/comments
+- Prefer async/await over `.then()` chains
+- All Steam API calls go through `src/lib/steam-api.ts` — never call directly
+- All database queries go through Drizzle — no raw SQL in route handlers
+  (exceptions live in `scripts/` or Drizzle migrations)
+- Error response shape: `{ error: string, code: string }`
+- Environment variables accessed via a typed config module
+- In Next 16, remember: `const cookieStore = await cookies()` — it's async
+- Use Route Handlers (`src/app/api/**/route.ts`) not Pages API routes
+
+## API Key Flow
+
+1. Client reads key from `localStorage` (`vennlobby_steam_api_key`)
+2. Client attaches it as `X-Steam-API-Key` header on every API call
+3. Server extracts the key from the header and uses it for Steam API calls
+4. Server NEVER stores, logs, or persists the key
+5. Missing/invalid key → 401 with `{ error, code }`
+
+## API Route Auth Matrix
+
+| Route                | Needs API Key? | Needs Auth Session? | Notes                          |
+|----------------------|---------------|---------------------|--------------------------------|
+| /api/auth/*          | No            | No                  | Steam OpenID flow              |
+| /api/library/:id     | Yes           | Yes                 | Fetches game library           |
+| /api/friends/:id     | Yes           | Yes                 | Fetches friend list            |
+| /api/enrich/:appId   | No            | No                  | Store API is unauthenticated   |
+| /api/recommend       | Yes           | Yes                 | May refresh library data       |
+| /api/session/:id     | No            | No                  | View shared results (public)   |
+
+## Algorithm Reference
+
+Three stages:
+
+1. **Intersection** — games owned by all selected users, filtered to
+   multiplayer-capable categories (1, 9, 27, 36, 37, 38, 39, 49)
+2. **Profiling** — per-user preference vectors (genre affinity, tag affinity,
+   mode preference), weighted by log2(1+playtime_hours) × recency factor
+3. **Scoring** — weight the candidates with 6 components:
+   - Genre Compatibility (0.30)
+   - Collective Playtime Signal (0.20)
+   - Recency Bonus (0.15)
+   - Engagement Balance (0.15)
+   - Novelty Factor (0.10)
+   - Quality Floor (0.10)
+
+Full details in `docs/PLAN.md` Phase 4.
+
+## Rate Limiting
+
+- **Steam Web API** (`api.steampowered.com`): 100K/day per API key — the user's
+  budget, not ours
+- **Steam Store API** (`store.steampowered.com`): 200 per 5 minutes — GLOBAL
+  server-side bucket, shared across all users. Always check `game_metadata`
+  cache first
+- **SteamSpy**: 1 per second — GLOBAL server-side bucket
+- NEVER fall back to uncached Store API calls when the bucket is empty; queue
+
+## Common Tasks
+
+```bash
+# Development server
+npm run dev
+
+# Generate migration SQL from schema changes
+npm run db:generate
+
+# Push schema to Neon (interactive — prefer db:generate + migration file)
+npm run db:push
+
+# Open Drizzle Studio (browse Neon DB in browser)
+npm run db:studio
+
+# Pre-seed game metadata cache (post-MVP script)
+npx tsx scripts/seed-metadata.ts
+```
+
+## Testing
+
+- Test the algorithm with mock data before integrating live Steam data
+- Put unit tests in `src/lib/algorithm/__tests__/`
+- Mock Steam API responses — never hit live API in CI
+- Cover API-key validation edge cases (missing, invalid, expired)
+
+## Important Constraints
+
+- Steam Store API: max 200 requests / 5 minutes — ALWAYS check cache first
+- SteamSpy: 1/sec, unreliable — optional enrichment only, never a blocker
+- **NEVER** store, log, or persist user API keys on the server
+- **NEVER** expose API keys in server logs or error messages (beware accidental
+  `console.log(request)` style leaks)
+- F2P games: weight by playtime only, ignore the ownership signal
+- Steam OpenID doesn't provide email — session is SteamID64 + profile only
+
+## Open Decisions
+
+Marked "decide in Phase 1" — not yet committed:
+
+- **Auth library**: `next-auth` v4, Auth.js (v5), or DIY with `jose` + cookies
+  per Next 16 docs. `next-auth-steam` exists as a community package but its
+  Next 16 compatibility needs verification.
+- **Deployment**: DigitalOcean droplet with Docker, or App Platform.
+
+## Where Things Live
+
+- **Plan**: `docs/PLAN.md` — the full phase-by-phase implementation plan
+- **Schema**: `src/lib/db/schema.ts` + migrations in `drizzle/`
+- **Env template**: `.env.example` (committed); real values in `.env.local` (gitignored)
