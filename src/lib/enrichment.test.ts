@@ -241,7 +241,7 @@ describe('enrichTagsForAppIds', () => {
 
     const result = await enrichTagsForAppIds([620]);
     expect(fetchSteamSpyAppDetails).toHaveBeenCalledWith(620);
-    expect(result.updated).toBe(1);
+    expect(result).toEqual({ updated: 1, cached: 0, skipped: 0 });
   });
 
   it('skips (does NOT upsert) when SteamSpy returns null', async () => {
@@ -262,7 +262,8 @@ describe('enrichTagsForAppIds', () => {
         { appId: 570, steamspyFetchedAt: new Date() },
       ]),
     );
-    await enrichTagsForAppIds([570, 570, 570]);
+    const result = await enrichTagsForAppIds([570, 570, 570]);
     expect(fetchSteamSpyAppDetails).not.toHaveBeenCalled();
+    expect(result).toEqual({ updated: 0, cached: 1, skipped: 0 });
   });
 });
