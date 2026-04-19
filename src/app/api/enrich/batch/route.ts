@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { enrichAppIds } from '@/lib/enrichment';
+import { enrichAppIds, enrichTagsForAppIds } from '@/lib/enrichment';
 
 const MAX_APP_IDS = 25;
 
@@ -46,6 +46,12 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  // Kick off SteamSpy enrichment in the background — it's rate-limited to
+  // 1 req/sec and shouldn't block the response. DB updates happen async.
+  enrichTagsForAppIds(appIds).catch((err) => {
+    console.error('Background SteamSpy enrichment failed:', err);
+  });
 
   try {
     const result = await enrichAppIds(appIds);
