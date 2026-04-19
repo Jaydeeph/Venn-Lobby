@@ -2,6 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { StoreAppData } from '@/types/steam';
 
 const fetchStoreAppDetails = vi.fn<(appId: number) => Promise<StoreAppData | null>>();
+const fetchSteamSpyAppDetails = vi.fn<(appId: number) => Promise<{
+  appId: number;
+  name: string;
+  tags: Record<string, number>;
+} | null>>();
 const selectMock = vi.fn();
 const insertMock = vi.fn();
 
@@ -16,6 +21,10 @@ vi.mock('./steam-store', () => ({
     }
   },
   isStoreApiError: (e: unknown) => e instanceof Error && e.name === 'StoreApiError',
+}));
+
+vi.mock('./steam-spy', () => ({
+  fetchSteamSpyAppDetails: (id: number) => fetchSteamSpyAppDetails(id),
 }));
 
 vi.mock('./db', () => ({
@@ -36,10 +45,12 @@ vi.mock('./db/schema', () => ({
     releaseDate: 'gm.releaseDate',
     metacriticScore: 'gm.metacriticScore',
     isFree: 'gm.isFree',
+    steamspyFetchedAt: 'gm.steamspyFetchedAt',
+    tags: 'gm.tags',
   },
 }));
 
-import { enrichAppIds, STORE_TTL_MS } from './enrichment';
+import { enrichAppIds, enrichTagsForAppIds, STORE_TTL_MS, STEAMSPY_TTL_MS } from './enrichment';
 
 function chainable(rows: unknown[]) {
   const thenable = {
@@ -168,5 +179,90 @@ describe('enrichAppIds', () => {
     );
     await enrichAppIds([570, 570, 570]);
     expect(fetchStoreAppDetails).not.toHaveBeenCalled();
+  });
+});
+
+describe('enrichTagsForAppIds', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-04-19T00:00:00Z'));
+  });
+
+  it('short-circuits on cache-fresh rows (steamspyFetchedAt within TTL)', async () => {
+    selectMock.mockReturnValueOnce(
+      chainable([
+        { appId: 570, steamspyFetchedAt: new Date('2026-04-10T00:00:00Z') },
+      ]),
+    );
+
+    const result = await enrichTagsForAppIds([570]);
+
+    expect(fetchSteamSpyAppDetails).not.toHaveBeenCalled();
+    expect(insertMock).not.toHaveBeenCalled();
+    expect(result).toEqual({ updated: 0, cached: 1, skipped: 0 });
+  });
+
+  it('fetches and upserts stale rows (steamspyFetchedAt older than TTL)', async () => {
+    selectMock.mockReturnValueOnce(
+      chainable([
+        {
+          appId: 570,
+          steamspyFetchedAt: new Date(Date.now() - STEAMSPY_TTL_MS - 1000),
+        },
+      ]),
+    );
+    fetchSteamSpyAppDetails.mockResolvedValueOnce({
+      appId: 570,
+      name: 'Dota 2',
+      tags: { MOBA: 42000, Multiplayer: 41000 },
+    });
+    const onConflictDoUpdate = vi.fn(async () => undefined);
+    insertMock.mockImplementation(() => ({ values: () => ({ onConflictDoUpdate }) }));
+
+    const result = await enrichTagsForAppIds([570]);
+
+    expect(fetchSteamSpyAppDetails).toHaveBeenCalledWith(570);
+    expect(onConflictDoUpdate).toHaveBeenCalledOnce();
+    expect(result).toEqual({ updated: 1, cached: 0, skipped: 0 });
+  });
+
+  it('treats rows with NULL steamspyFetchedAt as stale and fetches', async () => {
+    selectMock.mockReturnValueOnce(
+      chainable([{ appId: 620, steamspyFetchedAt: null }]),
+    );
+    fetchSteamSpyAppDetails.mockResolvedValueOnce({
+      appId: 620,
+      name: 'Portal 2',
+      tags: { Puzzle: 10000, 'Co-op': 8000 },
+    });
+    const onConflictDoUpdate = vi.fn(async () => undefined);
+    insertMock.mockImplementation(() => ({ values: () => ({ onConflictDoUpdate }) }));
+
+    const result = await enrichTagsForAppIds([620]);
+    expect(fetchSteamSpyAppDetails).toHaveBeenCalledWith(620);
+    expect(result.updated).toBe(1);
+  });
+
+  it('skips (does NOT upsert) when SteamSpy returns null', async () => {
+    selectMock.mockReturnValueOnce(chainable([{ appId: 999, steamspyFetchedAt: null }]));
+    fetchSteamSpyAppDetails.mockResolvedValueOnce(null);
+    const onConflictDoUpdate = vi.fn(async () => undefined);
+    insertMock.mockImplementation(() => ({ values: () => ({ onConflictDoUpdate }) }));
+
+    const result = await enrichTagsForAppIds([999]);
+
+    expect(onConflictDoUpdate).not.toHaveBeenCalled();
+    expect(result).toEqual({ updated: 0, cached: 0, skipped: 1 });
+  });
+
+  it('deduplicates the input list', async () => {
+    selectMock.mockReturnValueOnce(
+      chainable([
+        { appId: 570, steamspyFetchedAt: new Date() },
+      ]),
+    );
+    await enrichTagsForAppIds([570, 570, 570]);
+    expect(fetchSteamSpyAppDetails).not.toHaveBeenCalled();
   });
 });

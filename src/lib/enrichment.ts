@@ -2,9 +2,11 @@ import { inArray, sql } from 'drizzle-orm';
 import { db } from './db';
 import { gameMetadata } from './db/schema';
 import { fetchStoreAppDetails, isStoreApiError } from './steam-store';
+import { fetchSteamSpyAppDetails } from './steam-spy';
 import type { StoreAppData } from '@/types/steam';
 
 export const STORE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+export const STEAMSPY_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface EnrichedSummary {
   appId: number;
@@ -148,4 +150,78 @@ export async function enrichAppIds(appIds: number[]): Promise<EnrichmentResult> 
   }
 
   return { enriched, cached, failed };
+}
+
+export interface TagEnrichmentResult {
+  updated: number;
+  cached: number;
+  skipped: number;
+}
+
+export async function enrichTagsForAppIds(
+  appIds: number[],
+): Promise<TagEnrichmentResult> {
+  const uniqueIds = Array.from(new Set(appIds));
+  if (uniqueIds.length === 0) {
+    return { updated: 0, cached: 0, skipped: 0 };
+  }
+
+  const existing = (await db
+    .select({
+      appId: gameMetadata.appId,
+      steamspyFetchedAt: gameMetadata.steamspyFetchedAt,
+    })
+    .from(gameMetadata)
+    .where(inArray(gameMetadata.appId, uniqueIds))) as Array<{
+    appId: number;
+    steamspyFetchedAt: Date | null;
+  }>;
+  const freshnessByAppId = new Map(existing.map((r) => [r.appId, r.steamspyFetchedAt]));
+
+  const now = Date.now();
+  const toFetch: number[] = [];
+  let cached = 0;
+  for (const id of uniqueIds) {
+    const fetchedAt = freshnessByAppId.get(id);
+    if (fetchedAt && now - fetchedAt.getTime() < STEAMSPY_TTL_MS) {
+      cached++;
+    } else {
+      toFetch.push(id);
+    }
+  }
+
+  let updated = 0;
+  let skipped = 0;
+
+  for (const appId of toFetch) {
+    const data = await fetchSteamSpyAppDetails(appId);
+    if (data === null) {
+      skipped++;
+      continue;
+    }
+
+    const tagsArray = Object.entries(data.tags)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count);
+
+    await db
+      .insert(gameMetadata)
+      .values({
+        appId,
+        name: data.name,
+        tags: tagsArray,
+        steamspyFetchedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: gameMetadata.appId,
+        set: {
+          tags: sql`EXCLUDED.tags`,
+          steamspyFetchedAt: sql`EXCLUDED.steamspy_fetched_at`,
+        },
+      });
+
+    updated++;
+  }
+
+  return { updated, cached, skipped };
 }
