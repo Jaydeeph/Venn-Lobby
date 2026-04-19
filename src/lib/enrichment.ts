@@ -1,0 +1,123 @@
+import { inArray, sql } from 'drizzle-orm';
+import { db } from './db';
+import { gameMetadata } from './db/schema';
+import { fetchStoreAppDetails, isStoreApiError } from './steam-store';
+import type { StoreAppData } from '@/types/steam';
+
+export const STORE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export interface EnrichedSummary {
+  appId: number;
+  name: string;
+  isFree: boolean;
+  genres: Array<{ id: string; description: string }>;
+  categories: Array<{ id: number; description: string }>;
+  headerImageUrl: string | null;
+  releaseDate: string | null;
+  metacriticScore: number | null;
+}
+
+export interface FailedEntry {
+  appId: number;
+  reason: string;
+}
+
+export interface EnrichmentResult {
+  enriched: EnrichedSummary[];
+  cached: number[];
+  failed: FailedEntry[];
+}
+
+function headerImage(data: StoreAppData): string {
+  return (
+    data.header_image ?? `https://cdn.akamai.steamstatic.com/steam/apps/${data.steam_appid}/header.jpg`
+  );
+}
+
+export async function enrichAppIds(appIds: number[]): Promise<EnrichmentResult> {
+  const uniqueIds = Array.from(new Set(appIds));
+  if (uniqueIds.length === 0) {
+    return { enriched: [], cached: [], failed: [] };
+  }
+
+  const existing = (await db
+    .select({ appId: gameMetadata.appId, fetchedAt: gameMetadata.fetchedAt })
+    .from(gameMetadata)
+    .where(inArray(gameMetadata.appId, uniqueIds))) as Array<{
+    appId: number;
+    fetchedAt: Date;
+  }>;
+  const freshnessByAppId = new Map(existing.map((r) => [r.appId, r.fetchedAt]));
+
+  const now = Date.now();
+  const cached: number[] = [];
+  const toFetch: number[] = [];
+  for (const id of uniqueIds) {
+    const fetchedAt = freshnessByAppId.get(id);
+    if (fetchedAt && now - fetchedAt.getTime() < STORE_TTL_MS) {
+      cached.push(id);
+    } else {
+      toFetch.push(id);
+    }
+  }
+
+  const enriched: EnrichedSummary[] = [];
+  const failed: FailedEntry[] = [];
+
+  for (const appId of toFetch) {
+    let data: StoreAppData | null;
+    try {
+      data = await fetchStoreAppDetails(appId);
+    } catch (err) {
+      const code = isStoreApiError(err) ? err.code : 'UNKNOWN';
+      failed.push({ appId, reason: code });
+      continue;
+    }
+    if (!data) {
+      failed.push({ appId, reason: 'NOT_FOUND' });
+      continue;
+    }
+
+    const summary: EnrichedSummary = {
+      appId,
+      name: data.name,
+      isFree: data.is_free,
+      genres: data.genres ?? [],
+      categories: data.categories ?? [],
+      headerImageUrl: headerImage(data),
+      releaseDate: data.release_date?.date ?? null,
+      metacriticScore: data.metacritic?.score ?? null,
+    };
+
+    await db
+      .insert(gameMetadata)
+      .values({
+        appId,
+        name: summary.name,
+        genres: summary.genres,
+        categories: summary.categories,
+        headerImageUrl: summary.headerImageUrl,
+        releaseDate: summary.releaseDate,
+        metacriticScore: summary.metacriticScore,
+        isFree: summary.isFree,
+        fetchedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: gameMetadata.appId,
+        set: {
+          name: sql`EXCLUDED.name`,
+          genres: sql`EXCLUDED.genres`,
+          categories: sql`EXCLUDED.categories`,
+          headerImageUrl: sql`EXCLUDED.header_image_url`,
+          releaseDate: sql`EXCLUDED.release_date`,
+          metacriticScore: sql`EXCLUDED.metacritic_score`,
+          isFree: sql`EXCLUDED.is_free`,
+          fetchedAt: sql`EXCLUDED.fetched_at`,
+        },
+      });
+
+    enriched.push(summary);
+  }
+
+  return { enriched, cached, failed };
+}
