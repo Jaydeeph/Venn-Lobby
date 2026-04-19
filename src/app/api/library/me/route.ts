@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { gameMetadata, userGames, users } from '@/lib/db/schema';
 import { isAuthError, requireSession } from '@/lib/auth/dal';
@@ -133,46 +133,67 @@ export async function GET(request: Request) {
     }
 
     const games = steamGames;
+    const freshAppIds = games.map((g) => g.appid);
 
-    await db.transaction(async (tx) => {
-      await tx.delete(userGames).where(eq(userGames.userId, session.userId));
+    // neon-http has no transactions; each statement is atomic on its own.
+    // Order: upsert fresh rows first, then prune stale ones, so there's never
+    // a window where the user's library looks empty.
+    if (games.length > 0) {
+      await db
+        .insert(userGames)
+        .values(
+          games.map((g) => ({
+            userId: session.userId,
+            appId: g.appid,
+            playtimeForever: g.playtime_forever ?? 0,
+            playtime2Weeks: g.playtime_2weeks ?? 0,
+            fetchedAt: now,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [userGames.userId, userGames.appId],
+          set: {
+            playtimeForever: sql`EXCLUDED.playtime_forever`,
+            playtime2Weeks: sql`EXCLUDED.playtime_2weeks`,
+            fetchedAt: sql`EXCLUDED.fetched_at`,
+          },
+        });
 
-      if (games.length === 0) return;
+      await db
+        .delete(userGames)
+        .where(
+          and(
+            eq(userGames.userId, session.userId),
+            notInArray(userGames.appId, freshAppIds),
+          ),
+        );
+    } else {
+      await db.delete(userGames).where(eq(userGames.userId, session.userId));
+    }
 
-      await tx.insert(userGames).values(
-        games.map((g) => ({
-          userId: session.userId,
-          appId: g.appid,
-          playtimeForever: g.playtime_forever ?? 0,
-          playtime2Weeks: g.playtime_2weeks ?? 0,
-          fetchedAt: now,
-        })),
-      );
+    const metadataValues = games
+      .filter((g): g is typeof g & { name: string } => typeof g.name === 'string')
+      .map((g) => ({
+        appId: g.appid,
+        name: g.name,
+        headerImageUrl: `https://cdn.akamai.steamstatic.com/steam/apps/${g.appid}/header.jpg`,
+        // fetched_at=epoch signals "only name/icon set; Phase-3 enrichment still needed"
+        fetchedAt: new Date(0),
+      }));
 
-      const metadataValues = games
-        .filter((g): g is typeof g & { name: string } => typeof g.name === 'string')
-        .map((g) => ({
-          appId: g.appid,
-          name: g.name,
-          headerImageUrl: `https://cdn.akamai.steamstatic.com/steam/apps/${g.appid}/header.jpg`,
-          // fetched_at=epoch signals "only name/icon set; Phase-3 enrichment still needed"
-          fetchedAt: new Date(0),
-        }));
-
-      if (metadataValues.length > 0) {
-        await tx
-          .insert(gameMetadata)
-          .values(metadataValues)
-          .onConflictDoUpdate({
-            target: gameMetadata.appId,
-            set: {
-              name: sql`EXCLUDED.name`,
-              // Don't overwrite headerImageUrl or fetched_at — preserve any
-              // Phase-3 enrichment that already populated this row.
-            },
-          });
-      }
-    });
+    if (metadataValues.length > 0) {
+      await db
+        .insert(gameMetadata)
+        .values(metadataValues)
+        .onConflictDoUpdate({
+          target: gameMetadata.appId,
+          set: {
+            name: sql`EXCLUDED.name`,
+            // Don't overwrite headerImageUrl or fetched_at — preserve any
+            // Phase-3 enrichment that already populated this row.
+          },
+        });
+    }
 
     const appIds = games.map((g) => g.appid);
     const metaRows = appIds.length

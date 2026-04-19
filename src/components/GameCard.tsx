@@ -10,9 +10,10 @@ export interface GameCardData {
 
 interface Props {
   game: GameCardData;
+  priority?: boolean;
 }
 
-export function GameCard({ game }: Props) {
+export function GameCard({ game, priority = false }: Props) {
   const hours = game.playtimeForever / 60;
   const recent = game.playtime2Weeks > 0;
 
@@ -29,6 +30,7 @@ export function GameCard({ game }: Props) {
             alt=""
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            priority={priority}
             className="object-cover transition-transform group-hover:scale-[1.02]"
           />
         ) : (

@@ -63,8 +63,8 @@ export default function LibraryPage() {
         ) : query.data ? (
           <>
             <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {query.data.games.map((g) => (
-                <GameCard key={g.appId} game={g} />
+              {query.data.games.map((g, i) => (
+                <GameCard key={g.appId} game={g} priority={i < 4} />
               ))}
             </div>
             <p className="mt-6 text-center text-xs text-zinc-600">
