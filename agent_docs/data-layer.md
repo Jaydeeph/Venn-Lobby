@@ -83,14 +83,17 @@ route handlers with the standard pattern: `MISSING_API_KEY`/`INVALID_API_KEY`
   concern.
 - **Profile summaries**: fetched on every library/squad call; cheap (one
   batched call per 100 IDs). No separate cache.
-- **Game metadata name + header**: upserted on library/squad fetch with
-  `fetched_at = new Date(0)` sentinel so Phase 3 Store API enrichment still
-  considers them stale.
+- **Game metadata (Store API)**: 7-day TTL in `game_metadata.fetched_at`.
+  Orchestrated by `enrichAppIds()` in `src/lib/enrichment.ts`. Called from
+  `POST /api/enrich/batch`. The `fetched_at = new Date(0)` sentinel set by
+  `/api/library/me` and `/api/squad/find-games` on first sighting is older
+  than the TTL, so first visit triggers enrichment automatically.
 
 ## Rate limits
 
-Not yet implemented server-side. Phase 3 will add a global token bucket for
-Store API (200 / 5 min) and SteamSpy (1 / sec). Steam Web API per-key is
-100K/day — that's the user's problem, not ours (they provide the key).
-
-See `src/lib/rate-limiter.ts` (doesn't exist yet — create in Phase 3).
+- **Steam Store API**: 200 requests / 5 minutes, global (shared across all users).
+  Implemented as a module-singleton token bucket in `src/lib/rate-limiter.ts`
+  (`steamStoreLimiter`). `src/lib/steam-store.ts` calls `.take()` before every
+  `fetch`. Refill is smooth (`elapsedMs * rate`), queue is FIFO.
+- **SteamSpy**: 1 per second, global. Deferred to Session 7.
+- **Steam Web API** per-user key: 100K/day — the user's own budget, not ours.

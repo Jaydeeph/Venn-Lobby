@@ -51,6 +51,7 @@ src/
 ├── app/                       Next.js App Router
 │   ├── api/
 │   │   ├── auth/              Steam OpenID flow (signin, callback, signout, session)
+│   │   ├── enrich/batch/      Store API enrichment endpoint (POST, unauthenticated)
 │   │   ├── friends/me/        Enriched friend list
 │   │   ├── library/me/        User's own game library (cached 15 min)
 │   │   ├── squad/find-games/  Batch library fetch + SQL intersection
@@ -79,7 +80,10 @@ src/
 │   ├── db/
 │   │   ├── index.ts           Neon HTTP Drizzle client
 │   │   └── schema.ts          Tables, FK, indexes
-│   └── steam-api.ts           Server-side Steam proxy, typed errors
+│   ├── enrichment.ts          Orchestrates Store API calls + upserts game_metadata (7d TTL)
+│   ├── rate-limiter.ts        Module-singleton token bucket (Store API: 200/5min)
+│   ├── steam-api.ts           Server-side Steam proxy, typed errors
+│   └── steam-store.ts         Steam Store API client (unauthenticated)
 ├── stores/
 │   └── api-key.ts             Zustand persisted store + useApiKeyHydrated()
 └── types/
@@ -92,5 +96,6 @@ drizzle/                       Versioned migration SQL + snapshots
 
 ## Progress
 
-Phase 0, 1, 2 complete. Phases 3 (metadata enrichment) and 4 (scoring
-algorithm) next — see `docs/PLAN.md`.
+Phase 0, 1, 2 complete. Phase 3 Store API enrichment complete (Session 6).
+Phase 3 SteamSpy + pre-seed (Session 7) and Phase 4 scoring algorithm next —
+see `docs/PLAN.md`.
