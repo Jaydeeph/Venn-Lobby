@@ -156,7 +156,7 @@ npx tsx scripts/seed-metadata.ts
 ## Testing
 
 - Test the algorithm with mock data before integrating live Steam data
-- Put unit tests in `src/lib/algorithm/__tests__/`
+- Put unit tests co-located with source files as `*.test.ts` (vitest picks them up from `include: ['src/**/*.test.ts']`)
 - Mock Steam API responses — never hit live API in CI
 - Cover API-key validation edge cases (missing, invalid, expired)
 
