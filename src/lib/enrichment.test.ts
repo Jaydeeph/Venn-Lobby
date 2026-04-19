@@ -62,9 +62,21 @@ describe('enrichAppIds', () => {
     vi.setSystemTime(new Date('2026-04-19T00:00:00Z'));
   });
 
-  it('short-circuits on cache-fresh rows and calls neither Store nor insert', async () => {
+  it('returns cached rows from DB without calling Store or upserting', async () => {
     selectMock.mockReturnValueOnce(
-      chainable([{ appId: 570, fetchedAt: new Date('2026-04-18T00:00:00Z') }]),
+      chainable([
+        {
+          appId: 570,
+          fetchedAt: new Date('2026-04-18T00:00:00Z'),
+          name: 'Dota 2',
+          isFree: true,
+          genres: [{ id: '1', description: 'Action' }],
+          categories: [{ id: 1, description: 'Multi-player' }],
+          headerImageUrl: 'https://cdn.akamai.steamstatic.com/steam/apps/570/header.jpg',
+          releaseDate: '9 Jul, 2013',
+          metacriticScore: 90,
+        },
+      ]),
     );
     insertMock.mockImplementation(insertChainable);
 
@@ -73,7 +85,14 @@ describe('enrichAppIds', () => {
     expect(fetchStoreAppDetails).not.toHaveBeenCalled();
     expect(insertMock).not.toHaveBeenCalled();
     expect(result.cached).toEqual([570]);
-    expect(result.enriched).toEqual([]);
+    expect(result.enriched).toEqual([
+      expect.objectContaining({
+        appId: 570,
+        name: 'Dota 2',
+        isFree: true,
+        categories: [{ id: 1, description: 'Multi-player' }],
+      }),
+    ]);
     expect(result.failed).toEqual([]);
   });
 
@@ -133,7 +152,19 @@ describe('enrichAppIds', () => {
 
   it('deduplicates the input list', async () => {
     selectMock.mockReturnValueOnce(
-      chainable([{ appId: 570, fetchedAt: new Date() }]),
+      chainable([
+        {
+          appId: 570,
+          fetchedAt: new Date(),
+          name: 'Dota 2',
+          isFree: true,
+          genres: [],
+          categories: [],
+          headerImageUrl: null,
+          releaseDate: null,
+          metacriticScore: null,
+        },
+      ]),
     );
     await enrichAppIds([570, 570, 570]);
     expect(fetchStoreAppDetails).not.toHaveBeenCalled();

@@ -41,27 +41,54 @@ export async function enrichAppIds(appIds: number[]): Promise<EnrichmentResult> 
   }
 
   const existing = (await db
-    .select({ appId: gameMetadata.appId, fetchedAt: gameMetadata.fetchedAt })
+    .select({
+      appId: gameMetadata.appId,
+      fetchedAt: gameMetadata.fetchedAt,
+      name: gameMetadata.name,
+      isFree: gameMetadata.isFree,
+      genres: gameMetadata.genres,
+      categories: gameMetadata.categories,
+      headerImageUrl: gameMetadata.headerImageUrl,
+      releaseDate: gameMetadata.releaseDate,
+      metacriticScore: gameMetadata.metacriticScore,
+    })
     .from(gameMetadata)
     .where(inArray(gameMetadata.appId, uniqueIds))) as Array<{
     appId: number;
     fetchedAt: Date;
+    name: string;
+    isFree: boolean;
+    genres: Array<{ id: string; description: string }> | null;
+    categories: Array<{ id: number; description: string }> | null;
+    headerImageUrl: string | null;
+    releaseDate: string | null;
+    metacriticScore: number | null;
   }>;
-  const freshnessByAppId = new Map(existing.map((r) => [r.appId, r.fetchedAt]));
+  const rowByAppId = new Map(existing.map((r) => [r.appId, r]));
 
   const now = Date.now();
+  const enriched: EnrichedSummary[] = [];
   const cached: number[] = [];
   const toFetch: number[] = [];
   for (const id of uniqueIds) {
-    const fetchedAt = freshnessByAppId.get(id);
-    if (fetchedAt && now - fetchedAt.getTime() < STORE_TTL_MS) {
+    const row = rowByAppId.get(id);
+    if (row && now - row.fetchedAt.getTime() < STORE_TTL_MS) {
+      enriched.push({
+        appId: row.appId,
+        name: row.name,
+        isFree: row.isFree,
+        genres: row.genres ?? [],
+        categories: row.categories ?? [],
+        headerImageUrl: row.headerImageUrl,
+        releaseDate: row.releaseDate,
+        metacriticScore: row.metacriticScore,
+      });
       cached.push(id);
     } else {
       toFetch.push(id);
     }
   }
 
-  const enriched: EnrichedSummary[] = [];
   const failed: FailedEntry[] = [];
 
   for (const appId of toFetch) {
