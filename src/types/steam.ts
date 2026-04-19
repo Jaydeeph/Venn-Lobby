@@ -90,3 +90,9 @@ export interface StoreAppDetailsEntry {
 }
 
 export type StoreAppDetailsResponse = Record<string, StoreAppDetailsEntry>;
+
+export interface SteamSpyAppDetails {
+  appId: number;
+  name: string;
+  tags: Record<string, number>;
+}

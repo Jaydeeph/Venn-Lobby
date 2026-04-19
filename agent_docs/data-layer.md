@@ -88,6 +88,11 @@ route handlers with the standard pattern: `MISSING_API_KEY`/`INVALID_API_KEY`
   `POST /api/enrich/batch`. The `fetched_at = new Date(0)` sentinel set by
   `/api/library/me` and `/api/squad/find-games` on first sighting is older
   than the TTL, so first visit triggers enrichment automatically.
+- **Game tags (SteamSpy)**: 14-day TTL in `game_metadata.steamspy_fetched_at`.
+  Orchestrated by `enrichTagsForAppIds()` in `src/lib/enrichment.ts`. Called
+  fire-and-forget from `POST /api/enrich/batch` — the endpoint never waits
+  for SteamSpy. Populates the `tags` jsonb column (`Array<{name, count}>`).
+  Failures are silent (row is skipped; existing tags preserved for retry).
 
 ## Rate limits
 
@@ -95,5 +100,9 @@ route handlers with the standard pattern: `MISSING_API_KEY`/`INVALID_API_KEY`
   Implemented as a module-singleton token bucket in `src/lib/rate-limiter.ts`
   (`steamStoreLimiter`). `src/lib/steam-store.ts` calls `.take()` before every
   `fetch`. Refill is smooth (`elapsedMs * rate`), queue is FIFO.
-- **SteamSpy**: 1 per second, global. Deferred to Session 7.
+- **SteamSpy**: 1 request / second, global (shared across all users).
+  Implemented in `src/lib/rate-limiter.ts` (`steamSpyLimiter`). Used by
+  `src/lib/steam-spy.ts` and the pre-seed script. SteamSpy is optional —
+  its client returns `null` on any failure rather than throwing, so it
+  never blocks an enrichment request.
 - **Steam Web API** per-user key: 100K/day — the user's own budget, not ours.
