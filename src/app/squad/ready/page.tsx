@@ -46,6 +46,41 @@ interface EnrichmentResponse {
   failed: Array<{ appId: number; reason: string }>;
 }
 
+interface RecommendationBreakdown {
+  genreCompatibility: number;
+  collectivePlaytime: number;
+  recencyBonus: number;
+  engagementBalance: number;
+  noveltyFactor: number;
+  qualityFloor: number;
+}
+
+interface RecommendedGame {
+  appId: number;
+  name: string | null;
+  headerImageUrl: string | null;
+  matchPercent: number;
+  breakdown: RecommendationBreakdown;
+  why: string;
+  categories: Array<{ id: number; description: string }>;
+  isFree: boolean;
+}
+
+interface RecommendedNearMiss {
+  appId: number;
+  name: string | null;
+  headerImageUrl: string | null;
+  missingSteamIds: string[];
+  missingDisplayNames: string[];
+}
+
+interface RecommendResponse {
+  members: FindGamesResponse['members'];
+  recommendations: RecommendedGame[];
+  nearMisses: RecommendedNearMiss[];
+  warnings: string[];
+}
+
 export default function SquadReadyPage() {
   const searchParams = useSearchParams();
   const hydrated = useApiKeyHydrated();
@@ -101,6 +136,20 @@ export default function SquadReadyPage() {
     },
   });
 
+  const recommend = useQuery<RecommendResponse, Error>({
+    queryKey: ['recommend', friendIds.join(',')],
+    enabled: hydrated && Boolean(apiKey) && Boolean(user) && friendIds.length >= 1,
+    retry: false,
+    queryFn: async () => {
+      const res = await fetch('/api/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ friendSteamIds: friendIds }),
+      });
+      return await readJsonOrError<RecommendResponse>(res);
+    },
+  });
+
   const categoriesByAppId = useMemo(() => {
     const map = new Map<number, Array<{ id: number; description: string }>>();
     if (!enrichment.data) return map;
@@ -150,6 +199,7 @@ export default function SquadReadyPage() {
             data={query.data}
             categoriesByAppId={categoriesByAppId}
             isFreeByAppId={isFreeByAppId}
+            recommendation={recommend.data ?? null}
           />
         ) : null}
       </div>
@@ -161,10 +211,12 @@ function Results({
   data,
   categoriesByAppId,
   isFreeByAppId,
+  recommendation,
 }: {
   data: FindGamesResponse;
   categoriesByAppId: Map<number, Array<{ id: number; description: string }>>;
   isFreeByAppId: Map<number, boolean>;
+  recommendation: RecommendResponse | null;
 }) {
   const accessibleCount = data.members.filter((m) => m.libraryAccessible).length;
 
@@ -211,6 +263,71 @@ function Results({
           ))}
         </ul>
       </section>
+
+      {recommendation === null ? (
+        <p className="mt-8 text-sm text-zinc-400">Ranking shared games…</p>
+      ) : recommendation.recommendations.length > 0 ? (
+        <section className="mt-8">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+              Top recommendations
+            </h2>
+            <p className="text-xs text-zinc-600">Ranked by group match score</p>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {recommendation.recommendations.map((g, i) => (
+              <GameCard
+                key={g.appId}
+                priority={i < 4}
+                game={{
+                  appId: g.appId,
+                  name: g.name,
+                  iconUrl: g.headerImageUrl,
+                  playtimeForever: 0,
+                  playtime2Weeks: 0,
+                  categories: g.categories,
+                  isFree: g.isFree,
+                  matchPercent: g.matchPercent,
+                  why: g.why,
+                }}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {recommendation !== null && recommendation.nearMisses.length > 0 && (
+        <section className="mt-10">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+            Near misses
+          </h2>
+          <p className="mt-1 text-xs text-zinc-600">
+            Games {recommendation.members.length - 1} of you own — check who&apos;s missing
+          </p>
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {recommendation.nearMisses.map((nm, i) => (
+              <div
+                key={nm.appId}
+                className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40"
+              >
+                <GameCard
+                  priority={i < 4}
+                  game={{
+                    appId: nm.appId,
+                    name: nm.name,
+                    iconUrl: nm.headerImageUrl,
+                    playtimeForever: 0,
+                    playtime2Weeks: 0,
+                  }}
+                />
+                <p className="border-t border-zinc-800 bg-amber-950/10 px-3 py-2 text-xs text-amber-200/90">
+                  Missing: {nm.missingDisplayNames.join(', ')}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {data.warnings.length > 0 && (
         <section className="mt-6 rounded-lg border border-amber-900/40 bg-amber-950/10 p-4">

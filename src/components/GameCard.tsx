@@ -13,6 +13,8 @@ export interface GameCardData {
   playtime2Weeks: number;
   categories?: GameCardCategory[];
   isFree?: boolean;
+  matchPercent?: number;
+  why?: string;
 }
 
 interface Props {
@@ -75,11 +77,21 @@ export function GameCard({ game, priority = false }: Props) {
           </span>
         )}
       </div>
+      {typeof game.matchPercent === 'number' && (
+        <div className="bg-sky-900/60 px-3 py-1.5 text-xs font-semibold text-sky-100">
+          {game.matchPercent}% match
+        </div>
+      )}
       <div className="p-3">
         <h3 className="line-clamp-2 text-sm font-medium text-zinc-100" title={game.name ?? undefined}>
           {game.name ?? `Unknown (${game.appId})`}
         </h3>
         <p className="mt-1 text-xs text-zinc-500">{formatPlaytime(hours)}</p>
+        {game.why && (
+          <p className="mt-1 line-clamp-2 text-xs italic text-zinc-400" title={game.why}>
+            {game.why}
+          </p>
+        )}
         {badges.length > 0 && (
           <ul className="mt-2 flex flex-wrap gap-1">
             {badges.map((b) => (
