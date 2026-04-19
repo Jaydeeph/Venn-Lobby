@@ -29,6 +29,23 @@ interface FindGamesResponse {
   warnings: string[];
 }
 
+interface EnrichedGame {
+  appId: number;
+  name: string;
+  isFree: boolean;
+  categories: Array<{ id: number; description: string }>;
+  genres: Array<{ id: string; description: string }>;
+  headerImageUrl: string | null;
+  releaseDate: string | null;
+  metacriticScore: number | null;
+}
+
+interface EnrichmentResponse {
+  enriched: EnrichedGame[];
+  cached: number[];
+  failed: Array<{ appId: number; reason: string }>;
+}
+
 export default function SquadReadyPage() {
   const searchParams = useSearchParams();
   const hydrated = useApiKeyHydrated();
@@ -65,6 +82,43 @@ export default function SquadReadyPage() {
     },
   });
 
+  const intersectionAppIds = useMemo(
+    () => (query.data?.intersection ?? []).map((g) => g.appId).slice(0, 25),
+    [query.data],
+  );
+
+  const enrichment = useQuery<EnrichmentResponse, Error>({
+    queryKey: ['enrich', 'batch', intersectionAppIds.join(',')],
+    enabled: intersectionAppIds.length > 0,
+    retry: false,
+    queryFn: async () => {
+      const res = await fetch('/api/enrich/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appIds: intersectionAppIds }),
+      });
+      return await readJsonOrError<EnrichmentResponse>(res);
+    },
+  });
+
+  const categoriesByAppId = useMemo(() => {
+    const map = new Map<number, Array<{ id: number; description: string }>>();
+    if (!enrichment.data) return map;
+    for (const g of enrichment.data.enriched) {
+      map.set(g.appId, g.categories);
+    }
+    return map;
+  }, [enrichment.data]);
+
+  const isFreeByAppId = useMemo(() => {
+    const map = new Map<number, boolean>();
+    if (!enrichment.data) return map;
+    for (const g of enrichment.data.enriched) {
+      map.set(g.appId, g.isFree);
+    }
+    return map;
+  }, [enrichment.data]);
+
   return (
     <div className="flex-1 bg-zinc-950 text-zinc-50">
       <div className="mx-auto max-w-6xl px-6 py-10">
@@ -92,14 +146,26 @@ export default function SquadReadyPage() {
         ) : query.isError ? (
           <ErrorPanel error={query.error} refetch={() => query.refetch()} />
         ) : query.data ? (
-          <Results data={query.data} />
+          <Results
+            data={query.data}
+            categoriesByAppId={categoriesByAppId}
+            isFreeByAppId={isFreeByAppId}
+          />
         ) : null}
       </div>
     </div>
   );
 }
 
-function Results({ data }: { data: FindGamesResponse }) {
+function Results({
+  data,
+  categoriesByAppId,
+  isFreeByAppId,
+}: {
+  data: FindGamesResponse;
+  categoriesByAppId: Map<number, Array<{ id: number; description: string }>>;
+  isFreeByAppId: Map<number, boolean>;
+}) {
   const accessibleCount = data.members.filter((m) => m.libraryAccessible).length;
 
   return (
@@ -186,6 +252,8 @@ function Results({ data }: { data: FindGamesResponse }) {
                   iconUrl: g.iconUrl,
                   playtimeForever: g.totalPlaytime,
                   playtime2Weeks: 0,
+                  categories: categoriesByAppId.get(g.appId),
+                  isFree: isFreeByAppId.get(g.appId) ?? false,
                 }}
               />
             ))}
