@@ -80,9 +80,10 @@ src/
 │   ├── db/
 │   │   ├── index.ts           Neon HTTP Drizzle client
 │   │   └── schema.ts          Tables, FK, indexes
-│   ├── enrichment.ts          Orchestrates Store API calls + upserts game_metadata (7d TTL)
-│   ├── rate-limiter.ts        Module-singleton token bucket (Store API: 200/5min)
+│   ├── enrichment.ts          Orchestrates Store + SteamSpy enrichment
+│   ├── rate-limiter.ts        Module-singleton token buckets (Store 200/5min, SteamSpy 1/sec)
 │   ├── steam-api.ts           Server-side Steam proxy, typed errors
+│   ├── steam-spy.ts           SteamSpy API client (optional, null on failure)
 │   └── steam-store.ts         Steam Store API client (unauthenticated)
 ├── stores/
 │   └── api-key.ts             Zustand persisted store + useApiKeyHydrated()
@@ -92,10 +93,12 @@ src/
 docs/PLAN.md                   Phased implementation plan
 agent_docs/                    Agent-facing operational docs (you are here)
 drizzle/                       Versioned migration SQL + snapshots
+scripts/                       One-off operational scripts
+└── seed-metadata.ts           Warm game_metadata cache with ~250 top games
 ```
 
 ## Progress
 
-Phase 0, 1, 2 complete. Phase 3 Store API enrichment complete (Session 6).
-Phase 3 SteamSpy + pre-seed (Session 7) and Phase 4 scoring algorithm next —
-see `docs/PLAN.md`.
+Phase 0, 1, 2 complete. Phase 3 complete: Store API enrichment (Session 6) +
+SteamSpy tag enrichment + pre-seed script (Session 7). Phase 4 scoring
+algorithm next — see `docs/PLAN.md`.
