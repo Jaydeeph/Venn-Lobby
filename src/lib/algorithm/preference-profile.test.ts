@@ -164,7 +164,7 @@ describe('buildPreferenceProfile', () => {
     expect(profile.multiplayerMode.mmo).toBeCloseTo(1 / 3, 3);
   });
 
-  it('never-played games contribute very little (weight 0.05)', () => {
+  it('never-played games contribute nothing (log2(1+0) = 0)', () => {
     const library: MemberLibraryEntry[] = [
       { appId: 1, playtimeForever: 600, playtime2Weeks: 0 },
       { appId: 2, playtimeForever: 0, playtime2Weeks: 0 },
@@ -186,7 +186,8 @@ describe('buildPreferenceProfile', () => {
       },
     ]);
     const profile = buildPreferenceProfile(library, meta);
-    // Never-played game: weight = log2(1+0) × 0.05 = 0. So Strategy should have 0 contribution.
+    // Never-played game: hours = 0, so log2(1+0) = 0, weight = 0 regardless of recency bucket.
+    // Strategy contributes nothing; Action takes the full affinity share.
     expect(profile.genreAffinity.Action).toBeCloseTo(1, 5);
     expect(profile.genreAffinity.Strategy ?? 0).toBeCloseTo(0, 5);
   });
