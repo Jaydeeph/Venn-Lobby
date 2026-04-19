@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   scoreCandidates,
   genreCompatibility,
+  rawPlaytimeScore,
   collectivePlaytimeSignal,
   recencyBonus,
   engagementBalance,
@@ -70,6 +71,25 @@ describe('genreCompatibility', () => {
     const m = meta(1, { tags });
     const p = profile({}, { Tag10: 1.0 });
     expect(genreCompatibility(m, [p])).toBe(0);
+  });
+});
+
+describe('rawPlaytimeScore', () => {
+  it('sums log2(1 + hours) across members who own the game', () => {
+    const members: MemberLibrary[] = [
+      { steamId: 'A', games: [{ appId: 1, playtimeForever: 6000, playtime2Weeks: 0 }] }, // 100 hrs → log2(101) ≈ 6.658
+      { steamId: 'B', games: [{ appId: 1, playtimeForever: 6000, playtime2Weeks: 0 }] },
+      { steamId: 'C', games: [] }, // doesn't own
+    ];
+    expect(rawPlaytimeScore(1, members)).toBeCloseTo(2 * Math.log2(101), 3);
+  });
+
+  it('returns 0 when no member owns the game', () => {
+    const members: MemberLibrary[] = [
+      { steamId: 'A', games: [] },
+      { steamId: 'B', games: [{ appId: 999, playtimeForever: 600, playtime2Weeks: 0 }] },
+    ];
+    expect(rawPlaytimeScore(1, members)).toBe(0);
   });
 });
 
@@ -259,5 +279,30 @@ describe('scoreCandidates', () => {
       qualityFloor: 1,
     });
     expect(result[0].matchPercent).toBe(0);
+  });
+
+  it('silently skips candidates with no metadata in the index', () => {
+    const candidates: Candidate[] = [{ appId: 1 }, { appId: 2 }];
+    const members: MemberLibrary[] = [
+      {
+        steamId: 'A',
+        games: [
+          { appId: 1, playtimeForever: 600, playtime2Weeks: 0 },
+          { appId: 2, playtimeForever: 600, playtime2Weeks: 0 },
+        ],
+      },
+    ];
+    const profiles = new Map([['A', profile({ Action: 1 })]]);
+    // Only appId 1 has metadata; appId 2 is in candidates but missing from the index.
+    const metadataByAppId = new Map<number, GameMetadataLite>([
+      [1, meta(1, {
+        genres: [{ id: '1', description: 'Action' }],
+        categories: [{ id: 1, description: 'Multi-player' }],
+        metacriticScore: 80,
+      })],
+    ]);
+    const result = scoreCandidates(candidates, members, profiles, metadataByAppId);
+    expect(result.length).toBe(1);
+    expect(result[0].appId).toBe(1);
   });
 });
