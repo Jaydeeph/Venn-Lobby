@@ -11,8 +11,7 @@ import { steamStoreLimiter } from './rate-limiter';
 describe('fetchStoreAppDetails', () => {
   const originalFetch = globalThis.fetch;
   beforeEach(() => {
-    vi.restoreAllMocks();
-    (steamStoreLimiter.take as ReturnType<typeof vi.fn>).mockClear();
+    vi.clearAllMocks();
   });
   afterEach(() => {
     globalThis.fetch = originalFetch;
@@ -85,6 +84,16 @@ describe('fetchStoreAppDetails', () => {
       name: 'StoreApiError',
       code: 'HTTP_ERROR',
       status: 503,
+    });
+  });
+
+  it('throws StoreApiError with code PARSE_ERROR on non-JSON 200 body', async () => {
+    globalThis.fetch = vi.fn(async () =>
+      new Response('<html>Steam is down</html>', { status: 200 }),
+    );
+    await expect(fetchStoreAppDetails(570)).rejects.toMatchObject({
+      name: 'StoreApiError',
+      code: 'PARSE_ERROR',
     });
   });
 
