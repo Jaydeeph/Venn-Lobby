@@ -42,9 +42,14 @@ describe('TokenBucket', () => {
     await bucket.take();
     await bucket.take();
     let third = false;
-    bucket.take().then(() => { third = true; });
+    const thirdPromise = bucket.take().then(() => {
+      third = true;
+    });
     await vi.advanceTimersByTimeAsync(100);
     expect(third).toBe(false); // no free 3rd token despite 10s idle
+    // Drain the pending promise so it doesn't outlive afterEach's fake timer teardown.
+    await vi.advanceTimersByTimeAsync(2000);
+    await thirdPromise;
   });
 
   it('drains the FIFO queue as tokens replenish', async () => {

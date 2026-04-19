@@ -49,7 +49,7 @@ export class TokenBucket {
     }
     return new Promise<void>((resolve) => {
       this.queue.push(resolve);
-      this.drain();
+      this.drain(); // arm the timer for this first waiter if refill() had elapsed=0
     });
   }
 }
