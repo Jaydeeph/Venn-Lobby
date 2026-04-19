@@ -1,0 +1,63 @@
+# Algorithm reference
+
+Session 8 ships the pure-function algorithm core. Session 9 will wire it into
+`POST /api/recommend`.
+
+## Modules
+
+All under `src/lib/algorithm/`:
+
+| Module | Purpose |
+|---|---|
+| `types.ts` | Shared types: `PreferenceProfile`, `ScoringWeights`, `ScoredGame`, `MemberLibrary`, etc. Exports `DEFAULT_SCORING_WEIGHTS`. |
+| `recency.ts` | `recencyWeight(playtime2Weeks, playtimeForever)` returns 2.0 / 1.0 / 0.05 (recent / played / never). |
+| `multiplayer.ts` | `isMultiplayer(categories)`, `classifyMode(categories, tags)`. Exports category-id sets and `MMO_TAG_NAME`. |
+| `preference-profile.ts` | `buildPreferenceProfile(library, metadataByAppId)` → `PreferenceProfile`. Log-weighted by playtime, × recency factor, per-game-normalised tag counts. |
+| `candidates.ts` | `computeCandidates(members, metadataByAppId)` → `{ candidates, nearMisses }`. Candidates are multiplayer-only; top 3 near-misses are always returned regardless of multiplayer filter. |
+| `group-score.ts` | `scoreCandidates(candidates, members, profiles, metadataByAppId, weights?)` → ranked `ScoredGame[]`. Exports each of the 6 component functions so callers can introspect individual signals. |
+| `explain.ts` | `explainMatch(scored)` → short English prose about the top 2 components. |
+
+## Formulas
+
+### Preference profile (per user)
+
+```
+for each game g in library with metadata:
+  hours = playtime_forever / 60
+  recency = recencyWeight(...)
+  weight = log2(1 + hours) × recency
+  genreRaw[g.genre] += weight
+  tagRaw[t.name]   += weight × (t.count / sum(g.tags.counts))
+  if coop category: coopRaw += weight
+  if pvp category:  pvpRaw  += weight
+  if "Massively Multiplayer" tag: mmoRaw += weight
+
+genreAffinity = normalise(genreRaw)   // sum → 1
+tagAffinity   = normalise(tagRaw)
+multiplayerMode = split of (coopRaw, pvpRaw, mmoRaw)
+```
+
+### Six-component score (per candidate)
+
+| Component | Weight | Formula |
+|---|---|---|
+| Genre Compatibility | 0.30 | Mean over users of `0.5 × genreFit + 0.5 × tagFit` (top 10 tags only) |
+| Collective Playtime | 0.20 | `sum log2(1+hrs)` / poolMax |
+| Recency Bonus | 0.15 | max recency across squad / 2.0 |
+| Engagement Balance | 0.15 | `1 - CV(per-user hours)` |
+| Novelty Factor | 0.10 | `1 - mean(game_hours / user_total_hours)` |
+| Quality Floor | 0.10 | `metacritic/100` (default 0.7) |
+
+Total × 100 = `matchPercent`.
+
+## Deferred vs PLAN.md
+
+- **6-bucket recency** (2 weeks → never) → **3 buckets** (Steam doesn't give per-game last-played on GetOwnedGames)
+- **Completion boost** (×1.3 if playtime > SteamSpy median) → deferred (requires median column)
+- **Recently-released boost** (×1.2 if <6 mo) → deferred (requires release date parsing)
+- **Geometric mean** for genre compatibility → arithmetic mean (more forgiving, clearer explanation)
+
+## Test location
+
+All algorithm tests are co-located: `src/lib/algorithm/*.test.ts` (not under `__tests__/`).
+This matches the project-wide convention established in Sessions 2-7.

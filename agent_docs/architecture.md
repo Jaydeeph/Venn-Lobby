@@ -84,7 +84,15 @@ src/
 │   ├── rate-limiter.ts        Module-singleton token buckets (Store 200/5min, SteamSpy 1/sec)
 │   ├── steam-api.ts           Server-side Steam proxy, typed errors
 │   ├── steam-spy.ts           SteamSpy API client (optional, null on failure)
-│   └── steam-store.ts         Steam Store API client (unauthenticated)
+│   ├── steam-store.ts         Steam Store API client (unauthenticated)
+│   └── algorithm/
+│       ├── candidates.ts      Intersection filter + near-miss detection
+│       ├── explain.ts         "Why this match" prose generator
+│       ├── group-score.ts     Six-component group match score
+│       ├── multiplayer.ts     Category/tag classification
+│       ├── preference-profile.ts   Per-user genre/tag/mode affinity
+│       ├── recency.ts         Recency weight (2.0 / 1.0 / 0.05)
+│       └── types.ts           Shared algorithm types
 ├── stores/
 │   └── api-key.ts             Zustand persisted store + useApiKeyHydrated()
 └── types/
@@ -99,6 +107,7 @@ scripts/                       One-off operational scripts
 
 ## Progress
 
-Phase 0, 1, 2 complete. Phase 3 complete: Store API enrichment (Session 6) +
-SteamSpy tag enrichment + pre-seed script (Session 7). Phase 4 scoring
-algorithm next — see `docs/PLAN.md`.
+Phase 0, 1, 2 complete. Phase 3 complete (Sessions 6-7). Phase 4 in progress:
+algorithm core complete (Session 8, pure-function library); `/api/recommend`
+endpoint + edge-case handling next (Session 9). See `agent_docs/algorithm.md`
+for module reference.
