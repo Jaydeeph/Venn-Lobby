@@ -5,7 +5,7 @@ vi.mock('./rate-limiter', () => ({
   steamStoreLimiter: { take: vi.fn(async () => undefined) },
 }));
 
-import { fetchStoreAppDetails, StoreApiError } from './steam-store';
+import { fetchStoreAppDetails } from './steam-store';
 import { steamStoreLimiter } from './rate-limiter';
 
 describe('fetchStoreAppDetails', () => {
