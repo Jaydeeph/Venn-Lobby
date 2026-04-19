@@ -61,3 +61,11 @@ export const steamStoreLimiter = new TokenBucket({
   refillAmount: 200,
   refillIntervalMs: 5 * 60 * 1000,
 });
+
+// SteamSpy: 1 request per second (global). SteamSpy is an optional enrichment
+// layer — it's flaky and its failures must never block our endpoints.
+export const steamSpyLimiter = new TokenBucket({
+  capacity: 1,
+  refillAmount: 1,
+  refillIntervalMs: 1000,
+});
