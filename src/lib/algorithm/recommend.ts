@@ -28,6 +28,7 @@ export interface RecommendMember {
   avatarUrl: string | null;
   isYou: boolean;
   libraryAccessible: boolean;
+  /** Total games owned by this member (includes non-multiplayer). 0 when library is inaccessible. */
   gameCount: number;
 }
 

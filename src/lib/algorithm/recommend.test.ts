@@ -219,6 +219,8 @@ describe('buildRecommendation', () => {
         library: lib([[100, 600, 0]]),
         libraryAccessible: true,
       },
+      // B's library is marked accessible (we could read from Steam) but they
+      // don't own appId 100 — produces a near-miss for B.
       {
         steamId: 'B',
         displayName: 'Bob',
