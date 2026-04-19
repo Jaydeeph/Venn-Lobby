@@ -1,0 +1,50 @@
+# Route index
+
+All under `src/app/`. `api/*/route.ts` are handlers; the rest are pages.
+
+## Auth matrix
+
+| Path                              | Method | Needs key? | Needs session? | Notes |
+|-----------------------------------|--------|-----------|----------------|-------|
+| `/api/auth/signin`                | GET    | —         | —              | 307 to Steam OpenID |
+| `/api/auth/callback`              | GET    | —         | —              | Verifies, upserts user, sets `vl_session` cookie, redirects `/library` |
+| `/api/auth/signout`               | POST   | —         | —              | Clears cookie, 303 `/` (form POST-redirect-GET) |
+| `/api/auth/session`               | GET    | —         | —              | `{ user: {...} \| null }` — used by `useSession()` |
+| `/api/validate-key`               | POST   | ✅        | —              | Test-calls `GetPlayerSummaries` with Gabe's SteamID |
+| `/api/library/me`                 | GET    | ✅        | ✅             | 15-min cache via `user_games.fetched_at` |
+| `/api/friends/me`                 | GET    | ✅        | ✅             | Enriched friend list, online-first sort |
+| `/api/steam/resolve-vanity?vanity=X` | GET  | ✅        | —              | Utility; returns `{ steamId }` |
+| `/api/squad/find-games`           | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, intersection, warnings }` |
+
+## Error envelope
+
+All handlers return `{ error: string, code: string }` on failure. Shared
+codes:
+
+- `MISSING_API_KEY`, `INVALID_API_KEY`, `RATE_LIMITED` — from `SteamApiError`
+- `UNAUTHORIZED` — from `AuthError` (missing/invalid session)
+- `BAD_REQUEST`, `NOT_FOUND`, `UNKNOWN` — per-route
+
+HTTP status: 400 for validation, 401 for auth/key, 404 for not-found, 429 for
+rate limit, 502 for upstream (Steam) failure, 500 for unknown.
+
+## Pages
+
+| Path              | File                                  | Notes                                                    |
+|-------------------|---------------------------------------|----------------------------------------------------------|
+| `/`               | `src/app/page.tsx`                    | Landing + `ApiKeySetup` OR `KeyReadyPanel` depending on state |
+| `/library`        | `src/app/library/page.tsx`            | React Query on `/api/library/me`, header has `Pick squad →` CTA |
+| `/squad`          | `src/app/squad/page.tsx`              | Friend picker grid + manual input + fixed action bar |
+| `/squad/ready`    | `src/app/squad/ready/page.tsx`        | Reads `?ids=A,B,C`, POSTs `/api/squad/find-games`, renders intersection |
+| `/settings`       | `src/app/settings/page.tsx`           | View masked key / replace / remove |
+
+## Client-side helpers
+
+- `apiFetch(url, init)` (`src/lib/api-client.ts:10`) — wraps `fetch` with the
+  `X-Steam-API-Key` header. Throws `MissingKeyError` if the store is empty.
+- `readJsonOrError<T>(res)` (`src/lib/api-client.ts:23`) — unwraps
+  `{ error, code }` into a typed `ApiError` thrown.
+- `useSession()` (`src/hooks/use-session.ts:17`) — React Query over
+  `/api/auth/session`.
+- `useApiKeyStore`, `useApiKeyHydrated` (`src/stores/api-key.ts`) — see
+  `agent_docs/gotchas.md` for the hydration dance.

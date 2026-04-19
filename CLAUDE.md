@@ -20,7 +20,7 @@ a friend group's gaming preferences.
 - **Drizzle ORM 0.45** with **drizzle-kit 0.31** for migrations
 - **Zustand 5** (client state), **@tanstack/react-query 5** (server state)
 - **lucide-react** (icons)
-- **Auth library**: TBD in Phase 1 (see "Open decisions")
+- **Auth**: custom Steam OpenID 2.0 + `jose`-signed JWT session cookie. No NextAuth / Auth.js — Steam uses the older OpenID 2.0 spec that OIDC libraries don't support. See `agent_docs/auth.md`.
 
 ## Key Architecture Decision: User-Provided API Keys
 
@@ -169,18 +169,22 @@ npx tsx scripts/seed-metadata.ts
   `console.log(request)` style leaks)
 - F2P games: weight by playtime only, ignore the ownership signal
 - Steam OpenID doesn't provide email — session is SteamID64 + profile only
+- **`neon-http` driver has no transaction support** — calling
+  `db.transaction()` throws at runtime. Use upsert-then-prune (see
+  `agent_docs/data-layer.md` and `agent_docs/gotchas.md`).
+- **`cookies()` is async in Next 16** — always `await cookies()`.
+- **React 19 ESLint flags `setState` in effects**. For external-store
+  hydration use `useSyncExternalStore` (see `agent_docs/gotchas.md`).
 
 ## Open Decisions
 
-Marked "decide in Phase 1" — not yet committed:
-
-- **Auth library**: `next-auth` v4, Auth.js (v5), or DIY with `jose` + cookies
-  per Next 16 docs. `next-auth-steam` exists as a community package but its
-  Next 16 compatibility needs verification.
-- **Deployment**: DigitalOcean droplet with Docker, or App Platform.
+- **Deployment**: DigitalOcean droplet with Docker, or App Platform. Revisit in Phase 6.
 
 ## Where Things Live
 
 - **Plan**: `docs/PLAN.md` — the full phase-by-phase implementation plan
+- **Agent docs**: `agent_docs/` — operational references for future sessions
+  (architecture, auth, data-layer, gotchas, routes). Read before touching
+  unfamiliar areas.
 - **Schema**: `src/lib/db/schema.ts` + migrations in `drizzle/`
 - **Env template**: `.env.example` (committed); real values in `.env.local` (gitignored)
