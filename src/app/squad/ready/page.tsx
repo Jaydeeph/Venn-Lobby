@@ -1,21 +1,73 @@
-import Link from 'next/link';
-import { ChevronLeft, Sparkles } from 'lucide-react';
+'use client';
 
-interface Props {
-  searchParams: Promise<{ ids?: string | string[] }>;
+import Link from 'next/link';
+import Image from 'next/image';
+import { useMemo } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, ChevronLeft, Lock, LogIn, Sparkles } from 'lucide-react';
+import { ApiError, apiFetch, MissingKeyError, readJsonOrError } from '@/lib/api-client';
+import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
+import { useSession } from '@/hooks/use-session';
+import { GameCard } from '@/components/GameCard';
+
+interface FindGamesResponse {
+  members: Array<{
+    steamId: string;
+    displayName: string | null;
+    avatarUrl: string | null;
+    isYou: boolean;
+    libraryAccessible: boolean;
+    gameCount: number;
+  }>;
+  intersection: Array<{
+    appId: number;
+    name: string | null;
+    iconUrl: string | null;
+    totalPlaytime: number;
+  }>;
+  warnings: string[];
 }
 
-export default async function SquadReadyPage({ searchParams }: Props) {
-  const { ids } = await searchParams;
-  const raw = typeof ids === 'string' ? ids : Array.isArray(ids) ? ids.join(',') : '';
-  const idList = raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^7656\d{13}$/.test(s));
+export default function SquadReadyPage() {
+  const searchParams = useSearchParams();
+  const hydrated = useApiKeyHydrated();
+  const apiKey = useApiKeyStore((s) => s.apiKey);
+  const session = useSession();
+  const user = session.data?.user ?? null;
+
+  const friendIds = useMemo(() => {
+    const raw = searchParams.get('ids') ?? '';
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => /^7656\d{13}$/.test(s));
+  }, [searchParams]);
+
+  const enabled = hydrated && Boolean(apiKey) && Boolean(user) && friendIds.length >= 1;
+
+  const query = useQuery<FindGamesResponse, Error>({
+    queryKey: ['squad', 'find-games', friendIds.join(',')],
+    enabled,
+    retry: false,
+    queryFn: async () => {
+      try {
+        const res = await apiFetch('/api/squad/find-games', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ friendSteamIds: friendIds }),
+        });
+        return await readJsonOrError<FindGamesResponse>(res);
+      } catch (err) {
+        if (err instanceof MissingKeyError) throw new ApiError(err.message, 'MISSING_API_KEY', 401);
+        throw err;
+      }
+    },
+  });
 
   return (
     <div className="flex-1 bg-zinc-950 text-zinc-50">
-      <div className="mx-auto max-w-3xl px-6 py-12">
+      <div className="mx-auto max-w-6xl px-6 py-10">
         <Link
           href="/squad"
           className="inline-flex items-center gap-1 text-sm text-zinc-400 hover:text-zinc-200"
@@ -23,37 +75,261 @@ export default async function SquadReadyPage({ searchParams }: Props) {
           <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Back to squad picker
         </Link>
 
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight">Squad ready</h1>
+        <h1 className="mt-4 text-3xl font-semibold tracking-tight">Squad picks</h1>
         <p className="mt-2 text-zinc-400">
-          {idList.length > 0
-            ? `${idList.length} friend${idList.length === 1 ? '' : 's'} selected.`
-            : 'No squad members selected.'}
+          Games everyone in the squad owns. Full scoring (genre fit, recency, compatibility) lands
+          in Phase 4.
         </p>
 
-        {idList.length > 0 && (
-          <ul className="mt-6 space-y-2">
-            {idList.map((id) => (
-              <li
-                key={id}
-                className="rounded-md border border-zinc-800 bg-zinc-900/40 px-4 py-3 font-mono text-sm text-zinc-300"
-              >
-                {id}
-              </li>
+        {friendIds.length === 0 ? (
+          <EmptyIdsPanel />
+        ) : !hydrated ? null : !apiKey ? (
+          <MissingKeyPanel />
+        ) : !user ? (
+          <NotSignedInPanel />
+        ) : query.isLoading ? (
+          <LoadingState />
+        ) : query.isError ? (
+          <ErrorPanel error={query.error} refetch={() => query.refetch()} />
+        ) : query.data ? (
+          <Results data={query.data} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Results({ data }: { data: FindGamesResponse }) {
+  const accessibleCount = data.members.filter((m) => m.libraryAccessible).length;
+
+  return (
+    <>
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Squad</h2>
+        <ul className="mt-3 flex flex-wrap gap-3">
+          {data.members.map((m) => (
+            <li
+              key={m.steamId}
+              className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
+                m.libraryAccessible
+                  ? 'border-zinc-800 bg-zinc-900/40'
+                  : 'border-amber-900/50 bg-amber-950/20'
+              }`}
+            >
+              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-zinc-900">
+                {m.avatarUrl ? (
+                  <Image src={m.avatarUrl} alt="" fill sizes="40px" className="object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-xs text-zinc-600">
+                    ?
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-sm">
+                  <span className="truncate font-medium text-zinc-100">
+                    {m.displayName ?? m.steamId}
+                  </span>
+                  {m.isYou && <span className="text-xs text-sky-400">you</span>}
+                  {!m.libraryAccessible && (
+                    <Lock className="h-3 w-3 text-amber-400" aria-label="Library not readable" />
+                  )}
+                </div>
+                <div className="text-xs text-zinc-500">
+                  {m.libraryAccessible
+                    ? `${m.gameCount.toLocaleString()} games`
+                    : 'library private'}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {data.warnings.length > 0 && (
+        <section className="mt-6 rounded-lg border border-amber-900/40 bg-amber-950/10 p-4">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-amber-200">
+            <AlertCircle className="h-4 w-4" aria-hidden="true" /> Couldn&apos;t include everyone
+          </h3>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-amber-100/80">
+            {data.warnings.map((w, i) => (
+              <li key={i}>{w}</li>
             ))}
           </ul>
-        )}
+        </section>
+      )}
 
-        <div className="mt-10 rounded-xl border border-sky-900/50 bg-sky-950/20 p-6">
-          <div className="flex items-center gap-3">
-            <Sparkles className="h-5 w-5 text-sky-400" aria-hidden="true" />
-            <h2 className="text-lg font-semibold">Matching lands next session</h2>
-          </div>
-          <p className="mt-3 text-sm text-zinc-300">
-            Session 5 wires up the batch library fetch and a first-pass intersection preview.
-            For now, you&apos;ve validated the whole pick-a-squad flow.
+      <section className="mt-10">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+            Games in common
+          </h2>
+          <p className="text-xs text-zinc-600">
+            {data.intersection.length} game{data.intersection.length === 1 ? '' : 's'} · based on{' '}
+            {accessibleCount} librar{accessibleCount === 1 ? 'y' : 'ies'}
           </p>
         </div>
+
+        {accessibleCount < 2 ? (
+          <EmptyAccessible />
+        ) : data.intersection.length === 0 ? (
+          <EmptyIntersection />
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {data.intersection.map((g, i) => (
+              <GameCard
+                key={g.appId}
+                priority={i < 4}
+                game={{
+                  appId: g.appId,
+                  name: g.name,
+                  iconUrl: g.iconUrl,
+                  playtimeForever: g.totalPlaytime,
+                  playtime2Weeks: 0,
+                }}
+              />
+            ))}
+          </div>
+        )}
+
+        <p className="mt-8 rounded-lg border border-sky-900/40 bg-sky-950/10 p-4 text-sm text-sky-200">
+          <Sparkles className="mr-2 inline h-4 w-4" aria-hidden="true" />
+          Coming in Phase 4: ranked by Group Match Score (genre fit, collective playtime, recency,
+          novelty, quality floor) and filtered to multiplayer-capable games.
+        </p>
+      </section>
+    </>
+  );
+}
+
+function EmptyIdsPanel() {
+  return (
+    <div className="mt-10 rounded-xl border border-zinc-800 bg-zinc-900/40 p-8">
+      <h2 className="text-lg font-semibold">No squad selected</h2>
+      <p className="mt-2 text-sm text-zinc-400">
+        Go back to the squad picker and choose at least one friend.
+      </p>
+      <Link
+        href="/squad"
+        className="mt-5 inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-400"
+      >
+        Pick your squad
+      </Link>
+    </div>
+  );
+}
+
+function MissingKeyPanel() {
+  return (
+    <div className="mt-10 rounded-xl border border-zinc-800 bg-zinc-900/40 p-8">
+      <h2 className="text-lg font-semibold">Add your Steam API key first</h2>
+      <p className="mt-2 text-sm text-zinc-400">It stays in your browser.</p>
+      <Link
+        href="/"
+        className="mt-5 inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-400"
+      >
+        Set up API key
+      </Link>
+    </div>
+  );
+}
+
+function NotSignedInPanel() {
+  return (
+    <div className="mt-10 rounded-xl border border-zinc-800 bg-zinc-900/40 p-8">
+      <h2 className="text-lg font-semibold">Sign in with Steam first</h2>
+      <p className="mt-2 text-sm text-zinc-400">Finding squad games requires a session.</p>
+      <Link
+        href="/api/auth/signin"
+        className="mt-5 inline-flex items-center gap-2 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-400"
+      >
+        <LogIn className="h-4 w-4" aria-hidden="true" />
+        Sign in with Steam
+      </Link>
+    </div>
+  );
+}
+
+function LoadingState() {
+  return (
+    <div className="mt-8">
+      <p className="text-sm text-zinc-400">Fetching libraries from Steam…</p>
+      <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40"
+          >
+            <div className="aspect-[460/215] animate-pulse bg-zinc-800/50" />
+            <div className="space-y-2 p-3">
+              <div className="h-3 w-3/4 animate-pulse rounded bg-zinc-800/70" />
+              <div className="h-3 w-1/3 animate-pulse rounded bg-zinc-800/50" />
+            </div>
+          </div>
+        ))}
       </div>
+    </div>
+  );
+}
+
+function EmptyIntersection() {
+  return (
+    <div className="mt-6 rounded-lg border border-zinc-800 bg-zinc-900/40 p-8 text-center">
+      <h3 className="text-lg font-semibold">No games in common</h3>
+      <p className="mt-2 text-sm text-zinc-400">
+        Nobody in the squad owns the same games yet. Try a smaller squad, or add someone with a
+        broader library.
+      </p>
+    </div>
+  );
+}
+
+function EmptyAccessible() {
+  return (
+    <div className="mt-6 rounded-lg border border-amber-900/40 bg-amber-950/10 p-8">
+      <h3 className="text-lg font-semibold">Not enough readable libraries</h3>
+      <p className="mt-2 text-sm text-amber-100/80">
+        Matching needs at least 2 members with public game details. Ask the others to make their
+        Steam game details public.
+      </p>
+    </div>
+  );
+}
+
+function ErrorPanel({ error, refetch }: { error: Error; refetch: () => void }) {
+  let title = 'Something went wrong';
+  let body = error.message;
+
+  if (error instanceof ApiError) {
+    if (error.code === 'UNAUTHORIZED') {
+      title = 'Your session expired';
+      body = 'Sign in with Steam again.';
+    } else if (error.code === 'INVALID_API_KEY') {
+      title = 'Steam rejected your API key';
+      body = 'Replace it in Settings.';
+    } else if (error.code === 'RATE_LIMITED') {
+      title = 'Rate-limited by Steam';
+      body = 'Wait a minute and try again.';
+    } else if (error.code === 'TOO_FEW_FRIENDS' || error.code === 'TOO_MANY_FRIENDS') {
+      title = 'Invalid squad size';
+      body = error.message;
+    }
+  }
+
+  return (
+    <div className="mt-10 rounded-xl border border-red-900/50 bg-red-950/20 p-8">
+      <div className="flex items-center gap-3">
+        <AlertCircle className="h-5 w-5 text-red-400" aria-hidden="true" />
+        <h2 className="text-lg font-semibold">{title}</h2>
+      </div>
+      <p className="mt-2 text-sm text-zinc-300">{body}</p>
+      <button
+        type="button"
+        onClick={refetch}
+        className="mt-4 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-400"
+      >
+        Try again
+      </button>
     </div>
   );
 }

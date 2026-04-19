@@ -2,6 +2,7 @@ import type {
   GetFriendListResponse,
   GetOwnedGamesResponse,
   GetPlayerSummariesResponse,
+  ResolveVanityUrlResponse,
 } from '@/types/steam';
 
 const STEAM_API_BASE = 'https://api.steampowered.com';
@@ -85,6 +86,14 @@ export function getFriendList(key: string, steamId: string) {
     steamid: steamId,
     relationship: 'friend',
   });
+}
+
+export function resolveVanityUrl(key: string, vanity: string) {
+  return callSteamApi<ResolveVanityUrlResponse>(
+    '/ISteamUser/ResolveVanityURL/v1/',
+    key,
+    { vanityurl: vanity },
+  );
 }
 
 export function isSteamApiError(err: unknown): err is SteamApiError {

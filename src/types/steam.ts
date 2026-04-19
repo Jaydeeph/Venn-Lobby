@@ -53,3 +53,11 @@ export interface GetFriendListResponse {
     friends: SteamFriend[];
   };
 }
+
+export interface ResolveVanityUrlResponse {
+  response: {
+    success: number;
+    steamid?: string;
+    message?: string;
+  };
+}

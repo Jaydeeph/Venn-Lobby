@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, Clock, LogIn, LogOut, Lock, Settings2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Clock, LogIn, LogOut, Lock, Settings2, Users } from 'lucide-react';
 import { ApiError, apiFetch, MissingKeyError, readJsonOrError } from '@/lib/api-client';
 import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
 import { GameCard, type GameCardData } from '@/components/GameCard';
@@ -103,6 +103,14 @@ function Header({
         {isLoading && <p className="mt-1 text-sm text-zinc-500">Loading…</p>}
       </div>
       <div className="flex items-center gap-4">
+        <Link
+          href="/squad"
+          className="inline-flex items-center gap-1.5 rounded-md bg-sky-500 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-sky-400"
+        >
+          <Users className="h-4 w-4" aria-hidden="true" />
+          Pick squad
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
         <Link
           href="/settings"
           className="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-200"
