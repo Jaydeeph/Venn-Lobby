@@ -1,0 +1,156 @@
+import { buildPreferenceProfile } from './preference-profile';
+import { computeCandidates } from './candidates';
+import { scoreCandidates } from './group-score';
+import { explainMatch } from './explain';
+import type {
+  GameMetadataFull,
+  GameMetadataLite,
+  MemberLibrary,
+  MemberLibraryEntry,
+  NearMiss,
+  PreferenceProfile,
+  ScoreBreakdown,
+} from './types';
+
+const DEFAULT_TOP_N = 10;
+
+export interface RecommendMemberInput {
+  steamId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  library: MemberLibraryEntry[];
+  libraryAccessible: boolean;
+}
+
+export interface RecommendMember {
+  steamId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  isYou: boolean;
+  libraryAccessible: boolean;
+  gameCount: number;
+}
+
+export interface RecommendedGame {
+  appId: number;
+  name: string | null;
+  headerImageUrl: string | null;
+  matchPercent: number;
+  breakdown: ScoreBreakdown;
+  why: string;
+  categories: Array<{ id: number; description: string }>;
+  isFree: boolean;
+}
+
+export interface RecommendedNearMiss {
+  appId: number;
+  name: string | null;
+  headerImageUrl: string | null;
+  missingSteamIds: string[];
+  missingDisplayNames: string[];
+}
+
+export interface RecommendResponse {
+  members: RecommendMember[];
+  recommendations: RecommendedGame[];
+  nearMisses: RecommendedNearMiss[];
+  warnings: string[];
+}
+
+export interface BuildRecommendationParams {
+  members: RecommendMemberInput[];
+  currentUserSteamId: string;
+  metadataByAppId: Map<number, GameMetadataFull>;
+  topN?: number;
+}
+
+function liteFromFull(full: GameMetadataFull): GameMetadataLite {
+  return {
+    appId: full.appId,
+    genres: full.genres,
+    categories: full.categories,
+    tags: full.tags,
+    metacriticScore: full.metacriticScore,
+  };
+}
+
+export function buildRecommendation(
+  params: BuildRecommendationParams,
+): RecommendResponse {
+  const { members, currentUserSteamId, metadataByAppId } = params;
+  const topN = params.topN ?? DEFAULT_TOP_N;
+
+  const metadataLite = new Map<number, GameMetadataLite>();
+  for (const [appId, full] of metadataByAppId.entries()) {
+    metadataLite.set(appId, liteFromFull(full));
+  }
+
+  const accessibleMembers = members.filter((m) => m.libraryAccessible);
+  const memberLibraries: MemberLibrary[] = accessibleMembers.map((m) => ({
+    steamId: m.steamId,
+    games: m.library,
+  }));
+  const profiles = new Map<string, PreferenceProfile>();
+  for (const m of accessibleMembers) {
+    profiles.set(m.steamId, buildPreferenceProfile(m.library, metadataLite));
+  }
+
+  const { candidates, nearMisses } = computeCandidates(memberLibraries, metadataLite);
+  const scored = scoreCandidates(candidates, memberLibraries, profiles, metadataLite);
+  const topScored = scored.slice(0, topN);
+
+  const displayBySteamId = new Map<string, string | null>();
+  for (const m of members) {
+    displayBySteamId.set(m.steamId, m.displayName);
+  }
+
+  const recommendations: RecommendedGame[] = topScored.map((s) => {
+    const meta = metadataByAppId.get(s.appId);
+    return {
+      appId: s.appId,
+      name: meta?.name ?? null,
+      headerImageUrl: meta?.headerImageUrl ?? null,
+      matchPercent: s.matchPercent,
+      breakdown: s.breakdown,
+      why: explainMatch(s),
+      categories: meta?.categories ?? [],
+      isFree: meta?.isFree ?? false,
+    };
+  });
+
+  const recommendedNearMisses: RecommendedNearMiss[] = nearMisses.map((nm: NearMiss) => {
+    const meta = metadataByAppId.get(nm.appId);
+    const missingDisplayNames = nm.missingSteamIds.map((id) => displayBySteamId.get(id) ?? id);
+    return {
+      appId: nm.appId,
+      name: meta?.name ?? null,
+      headerImageUrl: meta?.headerImageUrl ?? null,
+      missingSteamIds: nm.missingSteamIds,
+      missingDisplayNames,
+    };
+  });
+
+  const membersOut: RecommendMember[] = members.map((m) => ({
+    steamId: m.steamId,
+    displayName: m.displayName,
+    avatarUrl: m.avatarUrl,
+    isYou: m.steamId === currentUserSteamId,
+    libraryAccessible: m.libraryAccessible,
+    gameCount: m.libraryAccessible ? m.library.length : 0,
+  }));
+
+  const warnings: string[] = [];
+  for (const m of members) {
+    if (!m.libraryAccessible) {
+      const label = m.displayName ?? m.steamId;
+      warnings.push(`${label}'s library wasn't available for matching.`);
+    }
+  }
+
+  return {
+    members: membersOut,
+    recommendations,
+    nearMisses: recommendedNearMisses,
+    warnings,
+  };
+}
