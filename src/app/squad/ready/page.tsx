@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { useMemo } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { AlertCircle, ChevronLeft, Lock, LogIn, Sparkles } from 'lucide-react';
+import { AlertCircle, ChevronLeft, Lock, LogIn } from 'lucide-react';
 import { ApiError, apiFetch, MissingKeyError, readJsonOrError } from '@/lib/api-client';
 import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
 import { useSession } from '@/hooks/use-session';
@@ -138,7 +138,7 @@ export default function SquadReadyPage() {
 
   const recommend = useQuery<RecommendResponse, Error>({
     queryKey: ['recommend', friendIds.join(',')],
-    enabled: hydrated && Boolean(apiKey) && Boolean(user) && friendIds.length >= 1,
+    enabled: hydrated && Boolean(user) && friendIds.length >= 1,
     retry: false,
     queryFn: async () => {
       const res = await fetch('/api/recommend', {
@@ -180,8 +180,7 @@ export default function SquadReadyPage() {
 
         <h1 className="mt-4 text-3xl font-semibold tracking-tight">Squad picks</h1>
         <p className="mt-2 text-zinc-400">
-          Games everyone in the squad owns. Full scoring (genre fit, recency, compatibility) lands
-          in Phase 4.
+          Games your squad owns, ranked by group fit.
         </p>
 
         {friendIds.length === 0 ? (
@@ -302,7 +301,7 @@ function Results({
             Near misses
           </h2>
           <p className="mt-1 text-xs text-zinc-600">
-            Games {recommendation.members.length - 1} of you own — check who&apos;s missing
+            Games most of the squad owns — see who&apos;s missing below each card
           </p>
           <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {recommendation.nearMisses.map((nm, i) => (
@@ -376,12 +375,6 @@ function Results({
             ))}
           </div>
         )}
-
-        <p className="mt-8 rounded-lg border border-sky-900/40 bg-sky-950/10 p-4 text-sm text-sky-200">
-          <Sparkles className="mr-2 inline h-4 w-4" aria-hidden="true" />
-          Coming in Phase 4: ranked by Group Match Score (genre fit, collective playtime, recency,
-          novelty, quality floor) and filtered to multiplayer-capable games.
-        </p>
       </section>
     </>
   );

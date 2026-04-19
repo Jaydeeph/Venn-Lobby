@@ -86,7 +86,9 @@ export function GameCard({ game, priority = false }: Props) {
         <h3 className="line-clamp-2 text-sm font-medium text-zinc-100" title={game.name ?? undefined}>
           {game.name ?? `Unknown (${game.appId})`}
         </h3>
-        <p className="mt-1 text-xs text-zinc-500">{formatPlaytime(hours)}</p>
+        {game.playtimeForever > 0 && (
+          <p className="mt-1 text-xs text-zinc-500">{formatPlaytime(hours)}</p>
+        )}
         {game.why && (
           <p className="mt-1 line-clamp-2 text-xs italic text-zinc-400" title={game.why}>
             {game.why}
