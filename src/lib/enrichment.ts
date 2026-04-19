@@ -70,6 +70,7 @@ export async function enrichAppIds(appIds: number[]): Promise<EnrichmentResult> 
       data = await fetchStoreAppDetails(appId);
     } catch (err) {
       const code = isStoreApiError(err) ? err.code : 'UNKNOWN';
+      console.error(`[enrichment] appId=${appId} failed: ${code}`, err);
       failed.push({ appId, reason: code });
       continue;
     }

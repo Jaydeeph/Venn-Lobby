@@ -120,10 +120,9 @@ describe('enrichAppIds', () => {
   });
 
   it('records failed rows without upserting (retry next time)', async () => {
+    const { StoreApiError } = await import('./steam-store');
     selectMock.mockReturnValueOnce(chainable([]));
-    fetchStoreAppDetails.mockRejectedValueOnce(
-      Object.assign(new Error('boom'), { name: 'StoreApiError', code: 'HTTP_ERROR' }),
-    );
+    fetchStoreAppDetails.mockRejectedValueOnce(new StoreApiError('boom', 'HTTP_ERROR'));
     const onConflictDoUpdate = vi.fn(async () => undefined);
     insertMock.mockImplementation(() => ({ values: () => ({ onConflictDoUpdate }) }));
 
