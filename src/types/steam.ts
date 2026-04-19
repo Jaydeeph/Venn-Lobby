@@ -61,3 +61,32 @@ export interface ResolveVanityUrlResponse {
     message?: string;
   };
 }
+
+export interface StoreCategory {
+  id: number;
+  description: string;
+}
+
+export interface StoreGenre {
+  id: string;
+  description: string;
+}
+
+export interface StoreAppData {
+  type: string;
+  name: string;
+  steam_appid: number;
+  is_free: boolean;
+  header_image?: string;
+  release_date?: { coming_soon: boolean; date: string };
+  categories?: StoreCategory[];
+  genres?: StoreGenre[];
+  metacritic?: { score: number; url?: string };
+}
+
+export interface StoreAppDetailsEntry {
+  success: boolean;
+  data?: StoreAppData;
+}
+
+export type StoreAppDetailsResponse = Record<string, StoreAppDetailsEntry>;

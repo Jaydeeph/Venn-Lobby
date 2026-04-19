@@ -15,6 +15,7 @@ All under `src/app/`. `api/*/route.ts` are handlers; the rest are pages.
 | `/api/friends/me`                 | GET    | ✅        | ✅             | Enriched friend list, online-first sort |
 | `/api/steam/resolve-vanity?vanity=X` | GET  | ✅        | —              | Utility; returns `{ steamId }` |
 | `/api/squad/find-games`           | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, intersection, warnings }` |
+| `/api/enrich/batch`               | POST   | —         | —              | Body `{ appIds: number[] }` (1–25); returns `{ enriched, cached, failed }`. Unauthenticated — Store API is public. |
 
 ## Error envelope
 
@@ -24,6 +25,7 @@ codes:
 - `MISSING_API_KEY`, `INVALID_API_KEY`, `RATE_LIMITED` — from `SteamApiError`
 - `UNAUTHORIZED` — from `AuthError` (missing/invalid session)
 - `BAD_REQUEST`, `NOT_FOUND`, `UNKNOWN` — per-route
+- `TOO_MANY_APP_IDS` — `/api/enrich/batch` body exceeded 25 appIds
 
 HTTP status: 400 for validation, 401 for auth/key, 404 for not-found, 429 for
 rate limit, 502 for upstream (Steam) failure, 500 for unknown.

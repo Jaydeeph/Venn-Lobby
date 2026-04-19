@@ -1,11 +1,18 @@
 import Image from 'next/image';
 
+export interface GameCardCategory {
+  id: number;
+  description: string;
+}
+
 export interface GameCardData {
   appId: number;
   name: string | null;
   iconUrl: string | null;
   playtimeForever: number;
   playtime2Weeks: number;
+  categories?: GameCardCategory[];
+  isFree?: boolean;
 }
 
 interface Props {
@@ -13,9 +20,28 @@ interface Props {
   priority?: boolean;
 }
 
+const MULTIPLAYER_CATEGORY_LABELS: Record<number, string> = {
+  1: 'Multi',
+  9: 'Co-op',
+  27: 'Cross',
+  36: 'PvP',
+  37: 'Local PvP',
+  38: 'Online Co-op',
+  39: 'Local Co-op',
+  49: 'PvP',
+};
+
 export function GameCard({ game, priority = false }: Props) {
   const hours = game.playtimeForever / 60;
   const recent = game.playtime2Weeks > 0;
+
+  const badges = game.categories
+    ? dedupeBadges(
+        game.categories
+          .map((c) => MULTIPLAYER_CATEGORY_LABELS[c.id])
+          .filter((label): label is string => Boolean(label)),
+      )
+    : [];
 
   return (
     <a
@@ -43,15 +69,44 @@ export function GameCard({ game, priority = false }: Props) {
             Recent
           </span>
         )}
+        {game.isFree && (
+          <span className="absolute left-2 top-2 rounded-full bg-sky-500/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+            Free
+          </span>
+        )}
       </div>
       <div className="p-3">
         <h3 className="line-clamp-2 text-sm font-medium text-zinc-100" title={game.name ?? undefined}>
           {game.name ?? `Unknown (${game.appId})`}
         </h3>
         <p className="mt-1 text-xs text-zinc-500">{formatPlaytime(hours)}</p>
+        {badges.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-1">
+            {badges.map((b) => (
+              <li
+                key={b}
+                className="rounded border border-zinc-700 bg-zinc-800/60 px-1.5 py-0.5 text-[10px] font-medium text-zinc-300"
+              >
+                {b}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </a>
   );
+}
+
+function dedupeBadges(labels: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const l of labels) {
+    if (!seen.has(l)) {
+      seen.add(l);
+      out.push(l);
+    }
+  }
+  return out;
 }
 
 function formatPlaytime(hours: number): string {
