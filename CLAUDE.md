@@ -110,7 +110,7 @@ src/
 | /api/library/:id     | Yes           | Yes                 | Fetches game library           |
 | /api/friends/:id     | Yes           | Yes                 | Fetches friend list            |
 | /api/enrich/:appId   | No            | No                  | Store API is unauthenticated   |
-| /api/recommend       | Yes           | Yes                 | May refresh library data       |
+| /api/recommend       | No            | Yes                 | Reads DB only; call /api/squad/find-games first |
 | /api/session/:id     | No            | No                  | View shared results (public)   |
 
 ## Algorithm Reference
