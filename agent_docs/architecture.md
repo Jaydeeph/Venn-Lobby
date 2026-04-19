@@ -54,6 +54,7 @@ src/
 │   │   ├── enrich/batch/      Store API enrichment endpoint (POST, unauthenticated)
 │   │   ├── friends/me/        Enriched friend list
 │   │   ├── library/me/        User's own game library (cached 15 min)
+│   │   ├── recommend/         Ranked squad recommendations endpoint
 │   │   ├── squad/find-games/  Batch library fetch + SQL intersection
 │   │   ├── steam/resolve-vanity/  Vanity URL resolver
 │   │   └── validate-key/      API key validation stub
@@ -92,6 +93,7 @@ src/
 │       ├── multiplayer.ts     Category/tag classification
 │       ├── preference-profile.ts   Per-user genre/tag/mode affinity
 │       ├── recency.ts         Recency weight (2.0 / 1.0 / 0.05)
+│       ├── recommend.ts       Orchestrator: profiles → candidates → score → serialise
 │       └── types.ts           Shared algorithm types
 ├── stores/
 │   └── api-key.ts             Zustand persisted store + useApiKeyHydrated()
@@ -107,7 +109,7 @@ scripts/                       One-off operational scripts
 
 ## Progress
 
-Phase 0, 1, 2 complete. Phase 3 complete (Sessions 6-7). Phase 4 in progress:
-algorithm core complete (Session 8, pure-function library); `/api/recommend`
-endpoint + edge-case handling next (Session 9). See `agent_docs/algorithm.md`
-for module reference.
+Phase 0, 1, 2 complete. Phase 3 complete (Sessions 6-7). Phase 4 complete:
+algorithm core (Session 8) + `/api/recommend` endpoint and UI wiring on
+`/squad/ready` (Session 9). Phase 5 (results page, shareable URLs,
+preference sliders) next — see `docs/PLAN.md`.

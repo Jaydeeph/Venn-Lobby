@@ -41,10 +41,13 @@ src/
 ├── app/                    # Next.js App Router
 │   ├── api/                # Route Handlers
 │   │   ├── auth/           # Steam OpenID
-│   │   ├── library/        # Game library endpoints
-│   │   ├── friends/        # Friend list endpoints
 │   │   ├── enrich/         # Metadata enrichment (no API key)
-│   │   └── recommend/      # Recommendation algorithm
+│   │   ├── friends/        # Friend list endpoints
+│   │   ├── library/        # Game library endpoints
+│   │   ├── recommend/      # Recommendation algorithm
+│   │   ├── squad/          # Squad selection and game finding
+│   │   ├── steam/          # Steam utility endpoints
+│   │   └── validate-key/   # API key validation
 │   ├── library/            # Library view page
 │   ├── squad/              # Friend selection page
 │   ├── results/            # Results display page
@@ -57,10 +60,14 @@ src/
 │   │   ├── schema.ts       # Drizzle schema
 │   │   └── index.ts        # Neon client
 │   └── algorithm/
-│       ├── intersection.ts
-│       ├── preference-profile.ts
+│       ├── candidates.ts
+│       ├── explain.ts
 │       ├── group-score.ts
-│       └── explain.ts
+│       ├── multiplayer.ts
+│       ├── preference-profile.ts
+│       ├── recency.ts
+│       ├── recommend.ts
+│       └── types.ts
 ├── components/
 │   ├── GameCard.tsx
 │   ├── FriendSelector.tsx

@@ -16,6 +16,7 @@ All under `src/lib/algorithm/`:
 | `candidates.ts` | `computeCandidates(members, metadataByAppId)` → `{ candidates, nearMisses }`. Candidates are multiplayer-only; top 3 near-misses are always returned regardless of multiplayer filter. |
 | `group-score.ts` | `scoreCandidates(candidates, members, profiles, metadataByAppId, weights?)` → ranked `ScoredGame[]`. Exports each of the 6 component functions so callers can introspect individual signals. |
 | `explain.ts` | `explainMatch(scored)` → short English prose about the top 2 components. |
+| `recommend.ts` | `buildRecommendation({ members, currentUserSteamId, metadataByAppId })` → `RecommendResponse` with members, top-10 ranked recommendations, top-3 near-misses, warnings. Pure glue over the other modules. |
 
 ## Formulas
 

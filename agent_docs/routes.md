@@ -14,6 +14,7 @@ All under `src/app/`. `api/*/route.ts` are handlers; the rest are pages.
 | `/api/library/me`                 | GET    | ✅        | ✅             | 15-min cache via `user_games.fetched_at` |
 | `/api/friends/me`                 | GET    | ✅        | ✅             | Enriched friend list, online-first sort |
 | `/api/steam/resolve-vanity?vanity=X` | GET  | ✅        | —              | Utility; returns `{ steamId }` |
+| `/api/recommend`                  | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, recommendations, nearMisses, warnings }`. Reads DB only; call `/api/squad/find-games` first to populate libraries. |
 | `/api/squad/find-games`           | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, intersection, warnings }` |
 | `/api/enrich/batch`               | POST   | —         | —              | Body `{ appIds: number[] }` (1–25); returns `{ enriched, cached, failed }`. Unauthenticated — Store API is public. |
 
