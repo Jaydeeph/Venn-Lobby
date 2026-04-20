@@ -70,3 +70,9 @@ export interface GameMetadataLite {
   tags: Array<{ name: string; count: number }>;
   metacriticScore: number | null;
 }
+
+export interface GameMetadataFull extends GameMetadataLite {
+  name: string;
+  headerImageUrl: string | null;
+  isFree: boolean;
+}

@@ -1,5 +1,5 @@
 import { recencyWeight } from './recency';
-import { COOP_CATEGORY_IDS, PVP_CATEGORY_IDS, MMO_TAG_NAME } from './multiplayer';
+import { classifyMode } from './multiplayer';
 import type {
   GameMetadataLite,
   MemberLibraryEntry,
@@ -47,16 +47,10 @@ export function buildPreferenceProfile(
       }
     }
 
-    let hasCoop = false;
-    let hasPvp = false;
-    for (const c of meta.categories) {
-      if (COOP_CATEGORY_IDS.has(c.id)) hasCoop = true;
-      if (PVP_CATEGORY_IDS.has(c.id)) hasPvp = true;
-    }
-    const hasMmo = meta.tags.some((t) => t.name === MMO_TAG_NAME);
-    if (hasCoop) coopRaw += weight;
-    if (hasPvp) pvpRaw += weight;
-    if (hasMmo) mmoRaw += weight;
+    const mode = classifyMode(meta.categories, meta.tags);
+    if (mode.coop) coopRaw += weight;
+    if (mode.pvp) pvpRaw += weight;
+    if (mode.mmo) mmoRaw += weight;
   }
 
   const modeTotal = coopRaw + pvpRaw + mmoRaw;
