@@ -99,3 +99,46 @@ of these areas.
   fails with "another next dev server is already running", find the PID in
   the log message and `taskkill //PID <pid> //F`. HMR on the orphan still
   works, so sometimes the fastest thing is to just test against the orphan.
+  `git worktree remove` also fails with "Device or resource busy" when a
+  dev-server orphan is holding the worktree's `node_modules` — kill it first.
+
+## Operational scripts (`scripts/*.ts`)
+
+- **Load env at the top, before any module import that touches env vars**:
+  `import { loadEnvConfig } from '@next/env'; loadEnvConfig(process.cwd());`
+  must run before `import { db } from '../src/lib/db'` or the Neon client
+  reads an empty `DATABASE_URL`. See `scripts/seed-metadata.ts:13-14` for
+  the canonical example.
+- **tsx does NOT resolve tsconfig paths**. Use relative imports
+  (`../src/lib/...`) in scripts, NOT the `@/` alias that works inside
+  Next.js. Two live examples: `scripts/seed-metadata.ts`,
+  `scripts/print-profile.ts`.
+- **Always `process.exit(0)` on success and `process.exit(1)` in the
+  top-level `.catch`** — otherwise the Neon HTTP connection keeps the Node
+  process alive after main() resolves and the script hangs forever.
+
+## CLAUDE.md drift
+
+Two tables in `CLAUDE.md` have drifted silently across phases and needed
+mid-session corrections in Sessions 8 and 9. Check these whenever you add
+a route or an `src/lib/algorithm/*.ts` file:
+
+- **Project Structure diagram** (near the top of `CLAUDE.md`) — the
+  `lib/algorithm/` sub-block and the `app/api/` sub-block both go stale
+  when new files land. The authoritative directory map is
+  `agent_docs/architecture.md` — keep both in sync, or pick one as the
+  source of truth.
+- **API Route Auth Matrix** — the "Needs API Key?" / "Needs Auth Session?"
+  columns are easy to copy wrong from the plan. For any new route, verify
+  by reading the handler's imports: if it doesn't call `extractApiKey`,
+  the API key column is `No`. Confirm against `agent_docs/routes.md`
+  which is updated per-session.
+
+## PowerShell on Windows
+
+The user's shell is PowerShell, not bash. When giving commands for the user
+to run manually, prefer `Invoke-RestMethod` with `@{...} | ConvertTo-Json`
+over `curl -d '{...}'` — PowerShell's quoting will mangle bash-style
+single-quoted JSON bodies. For long inline snippets (e.g. `npx tsx -e "..."`),
+write a throwaway script file instead (see `scripts/print-profile.ts` as
+an example).

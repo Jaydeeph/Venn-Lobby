@@ -1,7 +1,11 @@
 # Algorithm reference
 
-Session 8 ships the pure-function algorithm core. Session 9 will wire it into
-`POST /api/recommend`.
+Phase 4 complete. Session 8 built the pure-function algorithm library under
+`src/lib/algorithm/`; Session 9 wired it into `POST /api/recommend` and the
+`/squad/ready` UI. The algorithm layer is a strict purity zone — no DB, no
+network, no side effects. Anything stateful happens in the route handler
+(`src/app/api/recommend/route.ts:22-161`) which does all DB I/O, packages
+inputs, calls `buildRecommendation()` once, and serialises the result.
 
 ## Modules
 
@@ -57,6 +61,17 @@ Total × 100 = `matchPercent`.
 - **Completion boost** (×1.3 if playtime > SteamSpy median) → deferred (requires median column)
 - **Recently-released boost** (×1.2 if <6 mo) → deferred (requires release date parsing)
 - **Geometric mean** for genre compatibility → arithmetic mean (more forgiving, clearer explanation)
+
+## Metadata view split
+
+The algorithm works off `GameMetadataLite` — the minimum fields needed to
+score (`genres`, `categories`, `tags`, `metacriticScore`). `GameMetadataFull`
+extends it with presentation fields (`name`, `headerImageUrl`, `isFree`)
+used only at serialisation time. Both live in `src/lib/algorithm/types.ts`.
+The route handler reads the full row, passes `Full` to `buildRecommendation`
+which internally strips to `Lite` before calling scoring functions
+(`src/lib/algorithm/recommend.ts:67-75`). This keeps the scoring surface
+minimal and presentation concerns out of the pure core.
 
 ## Test location
 
