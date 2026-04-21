@@ -15,6 +15,7 @@ All under `src/app/`. `api/*/route.ts` are handlers; the rest are pages.
 | `/api/friends/me`                 | GET    | ✅        | ✅             | Enriched friend list, online-first sort |
 | `/api/steam/resolve-vanity?vanity=X` | GET  | ✅        | —              | Utility; returns `{ steamId }` |
 | `/api/recommend`                  | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, recommendations, nearMisses, warnings }`. Reads DB only; call `/api/squad/find-games` first to populate libraries. |
+| `/api/sessions`                   | POST   | —         | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ sessionId, result }`. Persists snapshot in `squad_sessions` (30-day TTL). |
 | `/api/squad/find-games`           | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, intersection, warnings }` |
 | `/api/enrich/batch`               | POST   | —         | —              | Body `{ appIds: number[] }` (1–25); returns `{ enriched, cached, failed }`. Unauthenticated — Store API is public. |
 
@@ -39,6 +40,7 @@ rate limit, 502 for upstream (Steam) failure, 500 for unknown.
 | `/library`        | `src/app/library/page.tsx`            | React Query on `/api/library/me`, header has `Pick squad →` CTA |
 | `/squad`          | `src/app/squad/page.tsx`              | Friend picker grid + manual input + fixed action bar |
 | `/squad/ready`    | `src/app/squad/ready/page.tsx`        | Reads `?ids=A,B,C`, POSTs `/api/squad/find-games`, renders intersection |
+| `/results/:sessionId` | `src/app/results/[sessionId]/page.tsx` | Public snapshot page. Reads `squad_sessions` row via `getSquadSession`. Uses `generateMetadata` for OG / Twitter Card tags pointing at the top recommendation's Steam header. Returns 404 on missing/expired. |
 | `/settings`       | `src/app/settings/page.tsx`           | View masked key / replace / remove |
 
 ## Client-side helpers
