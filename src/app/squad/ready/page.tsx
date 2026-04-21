@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, ChevronLeft, Lock, LogIn } from 'lucide-react';
 import { ApiError, apiFetch, MissingKeyError, readJsonOrError } from '@/lib/api-client';
 import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
@@ -150,6 +150,34 @@ export default function SquadReadyPage() {
     },
   });
 
+  const shareMutation = useMutation<{ sessionId: string }, Error, void>({
+    mutationFn: async () => {
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ friendSteamIds: friendIds }),
+      });
+      const body = (await res.json()) as { sessionId?: string; error?: string };
+      if (!res.ok || !body.sessionId) {
+        throw new Error(body.error ?? `Failed with ${res.status}`);
+      }
+      return { sessionId: body.sessionId };
+    },
+  });
+
+  useEffect(() => {
+    if (
+      recommend.isSuccess &&
+      recommend.data &&
+      recommend.data.recommendations.length > 0 &&
+      !shareMutation.isPending &&
+      !shareMutation.data &&
+      !shareMutation.error
+    ) {
+      shareMutation.mutate();
+    }
+  }, [recommend.isSuccess, recommend.data, shareMutation]);
+
   const categoriesByAppId = useMemo(() => {
     const map = new Map<number, Array<{ id: number; description: string }>>();
     if (!enrichment.data) return map;
@@ -199,6 +227,11 @@ export default function SquadReadyPage() {
             categoriesByAppId={categoriesByAppId}
             isFreeByAppId={isFreeByAppId}
             recommendation={recommend.data ?? null}
+            shareUrl={
+              shareMutation.data
+                ? `/results/${shareMutation.data.sessionId}`
+                : null
+            }
           />
         ) : null}
       </div>
@@ -211,11 +244,13 @@ function Results({
   categoriesByAppId,
   isFreeByAppId,
   recommendation,
+  shareUrl,
 }: {
   data: FindGamesResponse;
   categoriesByAppId: Map<number, Array<{ id: number; description: string }>>;
   isFreeByAppId: Map<number, boolean>;
   recommendation: RecommendResponse | null;
+  shareUrl: string | null;
 }) {
   const accessibleCount = data.members.filter((m) => m.libraryAccessible).length;
 
@@ -262,6 +297,16 @@ function Results({
           ))}
         </ul>
       </section>
+
+      {shareUrl && (
+        <section className="mt-6 rounded-lg border border-sky-900/50 bg-sky-950/30 p-4">
+          <h3 className="text-sm font-semibold text-sky-200">Share this lineup</h3>
+          <p className="mt-1 text-xs text-sky-300/70">
+            Anyone with this link can see the squad picks — no sign-in needed. Expires in 30 days.
+          </p>
+          <ShareLink href={shareUrl} />
+        </section>
+      )}
 
       {recommendation === null ? (
         <p className="mt-8 text-sm text-zinc-400">Ranking shared games…</p>
@@ -507,6 +552,41 @@ function ErrorPanel({ error, refetch }: { error: Error; refetch: () => void }) {
         className="mt-4 rounded-md bg-sky-500 px-4 py-2 text-sm font-medium text-white hover:bg-sky-400"
       >
         Try again
+      </button>
+    </div>
+  );
+}
+
+function ShareLink({ href }: { href: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const fullUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}${href}` : href;
+
+  const onCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(fullUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard blocked — silent; user can copy manually
+    }
+  };
+
+  return (
+    <div className="mt-3 flex items-center gap-2">
+      <input
+        readOnly
+        value={fullUrl}
+        className="flex-1 rounded-md border border-sky-900/60 bg-zinc-950 px-3 py-2 text-xs font-mono text-sky-100 focus:border-sky-600 focus:outline-none"
+        onFocus={(e) => e.currentTarget.select()}
+      />
+      <button
+        type="button"
+        onClick={onCopy}
+        className="shrink-0 rounded-md bg-sky-500 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-400"
+      >
+        {copied ? 'Copied' : 'Copy'}
       </button>
     </div>
   );
