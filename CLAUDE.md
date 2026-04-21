@@ -112,8 +112,7 @@ src/
 | /api/friends/:id     | Yes           | Yes                 | Fetches friend list            |
 | /api/enrich/:appId   | No            | No                  | Store API is unauthenticated   |
 | /api/recommend       | No            | Yes                 | Reads DB only; call /api/squad/find-games first |
-| /api/sessions        | No            | Yes                 | Persists and serves shareable snapshot |
-| /api/session/:id     | No            | No                  | View shared results (public)   |
+| /api/sessions        | No            | Yes                 | Persists shareable snapshot (public view is the `/results/:sessionId` page, not an API route) |
 
 ## Algorithm Reference
 
