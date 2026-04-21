@@ -12,6 +12,7 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
+import type { RecommendResponse } from '@/lib/algorithm/recommend';
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -64,7 +65,7 @@ export const squadSessions = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     steamIds: text('steam_ids').array().notNull(),
-    results: jsonb('results'),
+    results: jsonb('results').$type<RecommendResponse>(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true })
       .default(sql`NOW() + INTERVAL '30 days'`)

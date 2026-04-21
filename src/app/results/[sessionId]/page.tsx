@@ -5,7 +5,6 @@ import { notFound } from 'next/navigation';
 import { AlertCircle, ChevronLeft } from 'lucide-react';
 import { GameCard } from '@/components/GameCard';
 import { getSquadSession } from '@/lib/sessions';
-import type { RecommendResponse } from '@/lib/algorithm/recommend';
 
 interface Props {
   params: Promise<{ sessionId: string }>;
@@ -19,7 +18,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: 'Session not found — VennLobby' };
   }
 
-  const result = row.results as RecommendResponse | null;
+  const result = row.results;
   const top = result?.recommendations?.[0];
   const squadName =
     result?.members
@@ -62,7 +61,7 @@ export default async function ResultsPage({ params }: Props) {
 
   if (!row) notFound();
 
-  const result = row.results as RecommendResponse | null;
+  const result = row.results;
   if (!result) notFound();
 
   const createdLabel = row.createdAt.toISOString().slice(0, 10);
