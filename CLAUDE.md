@@ -45,12 +45,13 @@ src/
 │   │   ├── friends/        # Friend list endpoints
 │   │   ├── library/        # Game library endpoints
 │   │   ├── recommend/      # Recommendation algorithm
+│   │   ├── sessions/       # Shareable session persistence
 │   │   ├── squad/          # Squad selection and game finding
 │   │   ├── steam/          # Steam utility endpoints
 │   │   └── validate-key/   # API key validation
 │   ├── library/            # Library view page
+│   ├── results/            # Shareable results pages (/results/:sessionId)
 │   ├── squad/              # Friend selection page
-│   ├── results/            # Results display page
 │   └── settings/           # API key management
 ├── lib/
 │   ├── steam-api.ts        # Server-side Steam API proxy
@@ -111,7 +112,7 @@ src/
 | /api/friends/:id     | Yes           | Yes                 | Fetches friend list            |
 | /api/enrich/:appId   | No            | No                  | Store API is unauthenticated   |
 | /api/recommend       | No            | Yes                 | Reads DB only; call /api/squad/find-games first |
-| /api/session/:id     | No            | No                  | View shared results (public)   |
+| /api/sessions        | No            | Yes                 | Persists shareable snapshot (public view is the `/results/:sessionId` page, not an API route) |
 
 ## Algorithm Reference
 

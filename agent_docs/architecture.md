@@ -55,10 +55,12 @@ src/
 │   │   ├── friends/me/        Enriched friend list
 │   │   ├── library/me/        User's own game library (cached 15 min)
 │   │   ├── recommend/         Ranked squad recommendations endpoint
+│   │   ├── sessions/          Shareable squad snapshot persistence
 │   │   ├── squad/find-games/  Batch library fetch + SQL intersection
 │   │   ├── steam/resolve-vanity/  Vanity URL resolver
 │   │   └── validate-key/      API key validation stub
 │   ├── library/               User's library page
+│   ├── results/[sessionId]/   Public shareable snapshot page
 │   ├── squad/                 Friend picker
 │   │   └── ready/             Intersection results
 │   ├── settings/              API key management
@@ -83,6 +85,8 @@ src/
 │   │   └── schema.ts          Tables, FK, indexes
 │   ├── enrichment.ts          Orchestrates Store + SteamSpy enrichment
 │   ├── rate-limiter.ts        Module-singleton token buckets (Store 200/5min, SteamSpy 1/sec)
+│   ├── recommend-service.ts   DB-fetch + buildRecommendation orchestration (used by /api/recommend + /api/sessions)
+│   ├── sessions.ts            getSquadSession helper for shareable results
 │   ├── steam-api.ts           Server-side Steam proxy, typed errors
 │   ├── steam-spy.ts           SteamSpy API client (optional, null on failure)
 │   ├── steam-store.ts         Steam Store API client (unauthenticated)
@@ -109,7 +113,7 @@ scripts/                       One-off operational scripts
 
 ## Progress
 
-Phase 0, 1, 2 complete. Phase 3 complete (Sessions 6-7). Phase 4 complete:
-algorithm core (Session 8) + `/api/recommend` endpoint and UI wiring on
-`/squad/ready` (Session 9). Phase 5 (results page, shareable URLs,
-preference sliders) next — see `docs/PLAN.md`.
+Phase 0, 1, 2 complete. Phase 3 complete (Sessions 6-7). Phase 4 complete
+(Sessions 8-9). Phase 5 in progress: shareable `/results/:sessionId` page
++ `POST /api/sessions` persistence (Session 10). Filter/sort, preference
+sliders, and responsive polish next — see `docs/PLAN.md`.
