@@ -81,6 +81,34 @@ interface RecommendResponse {
   warnings: string[];
 }
 
+interface SliderWeights {
+  genreCompatibility: number;
+  collectivePlaytime: number;
+  recencyBonus: number;
+  engagementBalance: number;
+  noveltyFactor: number;
+  qualityFloor: number;
+}
+
+function weightsForFamiliarity(slider: number): SliderWeights {
+  const s = Math.max(0, Math.min(1, slider));
+  const delta = (s - 0.5) * 0.15;
+  return {
+    genreCompatibility: 0.35,
+    collectivePlaytime: 0.15 - delta * 0.5,
+    recencyBonus: 0.10 - delta * 0.5,
+    engagementBalance: 0.10,
+    noveltyFactor: 0.20 + delta,
+    qualityFloor: 0.10,
+  };
+}
+
+function familiarityLabel(slider: number): string {
+  if (slider < 0.3) return 'More familiar';
+  if (slider > 0.7) return 'More fresh';
+  return 'Balanced';
+}
+
 export default function SquadReadyPage() {
   const searchParams = useSearchParams();
   const hydrated = useApiKeyHydrated();
@@ -95,6 +123,16 @@ export default function SquadReadyPage() {
       .map((s) => s.trim())
       .filter((s) => /^7656\d{13}$/.test(s));
   }, [searchParams]);
+
+  const [familiarity, setFamiliarity] = useState(0.5);
+  const [debouncedFamiliarity, setDebouncedFamiliarity] = useState(0.5);
+
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      setDebouncedFamiliarity(familiarity);
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [familiarity]);
 
   const enabled = hydrated && Boolean(apiKey) && Boolean(user) && friendIds.length >= 1;
 
@@ -137,14 +175,17 @@ export default function SquadReadyPage() {
   });
 
   const recommend = useQuery<RecommendResponse, Error>({
-    queryKey: ['recommend', friendIds.join(',')],
+    queryKey: ['recommend', friendIds.join(','), debouncedFamiliarity],
     enabled: hydrated && Boolean(user) && friendIds.length >= 1,
     retry: false,
     queryFn: async () => {
       const res = await fetch('/api/recommend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ friendSteamIds: friendIds }),
+        body: JSON.stringify({
+          friendSteamIds: friendIds,
+          weights: weightsForFamiliarity(debouncedFamiliarity),
+        }),
       });
       return await readJsonOrError<RecommendResponse>(res);
     },
@@ -155,7 +196,10 @@ export default function SquadReadyPage() {
       const res = await fetch('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ friendSteamIds: friendIds }),
+        body: JSON.stringify({
+          friendSteamIds: friendIds,
+          weights: weightsForFamiliarity(debouncedFamiliarity),
+        }),
       });
       const body = (await res.json()) as { sessionId?: string; error?: string };
       if (!res.ok || !body.sessionId) {
@@ -170,9 +214,7 @@ export default function SquadReadyPage() {
       recommend.isSuccess &&
       recommend.data &&
       recommend.data.recommendations.length > 0 &&
-      !shareMutation.isPending &&
-      !shareMutation.data &&
-      !shareMutation.error
+      !shareMutation.isPending
     ) {
       shareMutation.mutate();
     }
@@ -232,6 +274,8 @@ export default function SquadReadyPage() {
                 ? `/results/${shareMutation.data.sessionId}`
                 : null
             }
+            familiarity={familiarity}
+            onFamiliarityChange={setFamiliarity}
           />
         ) : null}
       </div>
@@ -245,12 +289,16 @@ function Results({
   isFreeByAppId,
   recommendation,
   shareUrl,
+  familiarity,
+  onFamiliarityChange,
 }: {
   data: FindGamesResponse;
   categoriesByAppId: Map<number, Array<{ id: number; description: string }>>;
   isFreeByAppId: Map<number, boolean>;
   recommendation: RecommendResponse | null;
   shareUrl: string | null;
+  familiarity: number;
+  onFamiliarityChange: (value: number) => void;
 }) {
   const accessibleCount = data.members.filter((m) => m.libraryAccessible).length;
 
@@ -296,6 +344,27 @@ function Results({
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="mt-6 rounded-lg border border-zinc-800 bg-zinc-900/40 p-4">
+        <div className="flex items-baseline justify-between">
+          <h3 className="text-sm font-semibold text-zinc-200">Balance of picks</h3>
+          <span className="text-xs text-zinc-400">{familiarityLabel(familiarity)}</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={familiarity}
+          onChange={(e) => onFamiliarityChange(Number(e.currentTarget.value))}
+          className="mt-3 w-full accent-sky-500"
+          aria-label="Familiarity: more familiar ← → more fresh"
+        />
+        <div className="mt-1 flex justify-between text-[10px] uppercase tracking-wide text-zinc-500">
+          <span>More familiar</span>
+          <span>More fresh</span>
+        </div>
       </section>
 
       {shareUrl && (
