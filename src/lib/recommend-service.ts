@@ -2,7 +2,7 @@ import { inArray } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { gameMetadata, userGames, users } from '@/lib/db/schema';
 import { buildRecommendation } from '@/lib/algorithm/recommend';
-import type { GameMetadataFull, MemberLibraryEntry } from '@/lib/algorithm/types';
+import type { GameMetadataFull, MemberLibraryEntry, ScoringWeights } from '@/lib/algorithm/types';
 import type { RecommendMemberInput, RecommendResponse } from '@/lib/algorithm/recommend';
 
 /**
@@ -14,6 +14,7 @@ import type { RecommendMemberInput, RecommendResponse } from '@/lib/algorithm/re
 export async function computeRecommendation(
   currentUserSteamId: string,
   friendSteamIds: string[],
+  weights?: ScoringWeights,
 ): Promise<RecommendResponse> {
   const allSteamIds = [currentUserSteamId, ...friendSteamIds];
 
@@ -101,5 +102,6 @@ export async function computeRecommendation(
     members: memberInputs,
     currentUserSteamId,
     metadataByAppId,
+    weights,
   });
 }
