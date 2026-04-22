@@ -10,6 +10,12 @@ import { ApiError, apiFetch, MissingKeyError, readJsonOrError } from '@/lib/api-
 import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
 import { useSession } from '@/hooks/use-session';
 import { GameCard } from '@/components/GameCard';
+import {
+  filterRecommendations,
+  sortRecommendations,
+  type FilterMode,
+  type SortOrder,
+} from '@/lib/squad-filters';
 
 interface FindGamesResponse {
   members: Array<{
@@ -126,6 +132,10 @@ export default function SquadReadyPage() {
 
   const [familiarity, setFamiliarity] = useState(0.5);
   const [debouncedFamiliarity, setDebouncedFamiliarity] = useState(0.5);
+
+  const [filterMode, setFilterMode] = useState<FilterMode>('all');
+  const [unplayedOnly, setUnplayedOnly] = useState(false);
+  const [sortOrder, setSortOrder] = useState<SortOrder>('match');
 
   useEffect(() => {
     const handle = setTimeout(() => {
@@ -298,6 +308,16 @@ export default function SquadReadyPage() {
             }
             familiarity={familiarity}
             onFamiliarityChange={setFamiliarity}
+            filterMode={filterMode}
+            onFilterModeChange={setFilterMode}
+            unplayedOnly={unplayedOnly}
+            onUnplayedOnlyChange={setUnplayedOnly}
+            sortOrder={sortOrder}
+            onSortOrderChange={setSortOrder}
+            onRetry={() => {
+              recommend.refetch();
+            }}
+            recommendError={recommend.error ?? null}
           />
         ) : null}
       </div>
@@ -313,6 +333,14 @@ function Results({
   shareUrl,
   familiarity,
   onFamiliarityChange,
+  filterMode,
+  onFilterModeChange,
+  unplayedOnly,
+  onUnplayedOnlyChange,
+  sortOrder,
+  onSortOrderChange,
+  onRetry,
+  recommendError,
 }: {
   data: FindGamesResponse;
   categoriesByAppId: Map<number, Array<{ id: number; description: string }>>;
@@ -321,6 +349,14 @@ function Results({
   shareUrl: string | null;
   familiarity: number;
   onFamiliarityChange: (value: number) => void;
+  filterMode: FilterMode;
+  onFilterModeChange: (m: FilterMode) => void;
+  unplayedOnly: boolean;
+  onUnplayedOnlyChange: (v: boolean) => void;
+  sortOrder: SortOrder;
+  onSortOrderChange: (s: SortOrder) => void;
+  onRetry: () => void;
+  recommendError: Error | null;
 }) {
   const accessibleCount = data.members.filter((m) => m.libraryAccessible).length;
 
@@ -399,35 +435,69 @@ function Results({
         </section>
       )}
 
-      {recommendation === null ? (
-        <p className="mt-8 text-sm text-zinc-400">Ranking shared games…</p>
+      {recommendError ? (
+        <RecommendationsError error={recommendError} onRetry={onRetry} />
+      ) : recommendation === null ? (
+        <RecommendationsSkeleton />
       ) : recommendation.recommendations.length > 0 ? (
         <section className="mt-8">
           <div className="flex items-baseline justify-between">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
               Top recommendations
             </h2>
-            <p className="text-xs text-zinc-600">Ranked by group match score</p>
+            <p className="text-xs text-zinc-600">
+              {filterMode === 'all' && !unplayedOnly && sortOrder === 'match'
+                ? 'Ranked by group match score'
+                : 'Filtered'}
+            </p>
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {recommendation.recommendations.map((g, i) => (
-              <GameCard
-                key={g.appId}
-                priority={i < 4}
-                game={{
-                  appId: g.appId,
-                  name: g.name,
-                  iconUrl: g.headerImageUrl,
-                  playtimeForever: 0,
-                  playtime2Weeks: 0,
-                  categories: g.categories,
-                  isFree: g.isFree,
-                  matchPercent: g.matchPercent,
-                  why: g.why,
-                }}
-              />
-            ))}
-          </div>
+
+          <FilterBar
+            filterMode={filterMode}
+            onFilterModeChange={onFilterModeChange}
+            unplayedOnly={unplayedOnly}
+            onUnplayedOnlyChange={onUnplayedOnlyChange}
+            sortOrder={sortOrder}
+            onSortOrderChange={onSortOrderChange}
+          />
+
+          {(() => {
+            const filtered = sortRecommendations(
+              filterRecommendations(recommendation.recommendations, {
+                mode: filterMode,
+                unplayedOnly,
+              }),
+              sortOrder,
+            );
+            if (filtered.length === 0) {
+              return (
+                <p className="mt-4 rounded-lg border border-zinc-800 bg-zinc-900/40 p-4 text-sm text-zinc-400">
+                  No games match these filters. Try widening your selection.
+                </p>
+              );
+            }
+            return (
+              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                {filtered.map((g, i) => (
+                  <GameCard
+                    key={g.appId}
+                    priority={i < 4}
+                    game={{
+                      appId: g.appId,
+                      name: g.name,
+                      iconUrl: g.headerImageUrl,
+                      playtimeForever: 0,
+                      playtime2Weeks: 0,
+                      categories: g.categories,
+                      isFree: g.isFree,
+                      matchPercent: g.matchPercent,
+                      why: g.why,
+                    }}
+                  />
+                ))}
+              </div>
+            );
+          })()}
         </section>
       ) : null}
 
@@ -648,6 +718,71 @@ function ErrorPanel({ error, refetch }: { error: Error; refetch: () => void }) {
   );
 }
 
+function FilterBar({
+  filterMode,
+  onFilterModeChange,
+  unplayedOnly,
+  onUnplayedOnlyChange,
+  sortOrder,
+  onSortOrderChange,
+}: {
+  filterMode: FilterMode;
+  onFilterModeChange: (m: FilterMode) => void;
+  unplayedOnly: boolean;
+  onUnplayedOnlyChange: (v: boolean) => void;
+  sortOrder: SortOrder;
+  onSortOrderChange: (s: SortOrder) => void;
+}) {
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+      <div className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900/60 p-0.5">
+        {(['all', 'coop', 'pvp'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onFilterModeChange(m)}
+            className={`rounded px-2 py-1 font-medium transition-colors ${
+              filterMode === m
+                ? 'bg-sky-500 text-white'
+                : 'text-zinc-300 hover:text-zinc-100'
+            }`}
+          >
+            {m === 'all' ? 'All' : m === 'coop' ? 'Co-op' : 'PvP'}
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => onUnplayedOnlyChange(!unplayedOnly)}
+        className={`rounded-md border px-2 py-1 font-medium transition-colors ${
+          unplayedOnly
+            ? 'border-emerald-700 bg-emerald-900/40 text-emerald-100'
+            : 'border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:text-zinc-100'
+        }`}
+      >
+        Unplayed Gems
+      </button>
+
+      <div className="ml-auto flex items-center gap-2">
+        <label htmlFor="sort-order" className="text-zinc-500">
+          Sort
+        </label>
+        <select
+          id="sort-order"
+          value={sortOrder}
+          onChange={(e) => onSortOrderChange(e.currentTarget.value as SortOrder)}
+          className="rounded-md border border-zinc-800 bg-zinc-900/60 px-2 py-1 font-medium text-zinc-200 focus:border-sky-600 focus:outline-none"
+        >
+          <option value="match">Match score</option>
+          <option value="novelty">Novelty</option>
+          <option value="alpha">A–Z</option>
+        </select>
+      </div>
+    </div>
+  );
+}
+
 function ShareLink({ href }: { href: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -669,7 +804,7 @@ function ShareLink({ href }: { href: string }) {
       <input
         readOnly
         value={fullUrl}
-        className="flex-1 rounded-md border border-sky-900/60 bg-zinc-950 px-3 py-2 text-xs font-mono text-sky-100 focus:border-sky-600 focus:outline-none"
+        className="min-w-0 flex-1 rounded-md border border-sky-900/60 bg-zinc-950 px-3 py-2 text-xs font-mono text-sky-100 focus:border-sky-600 focus:outline-none"
         onFocus={(e) => e.currentTarget.select()}
       />
       <button
@@ -680,5 +815,68 @@ function ShareLink({ href }: { href: string }) {
         {copied ? 'Copied' : 'Copy'}
       </button>
     </div>
+  );
+}
+
+function RecommendationsSkeleton() {
+  return (
+    <section className="mt-8">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+          Top recommendations
+        </h2>
+        <p className="text-xs text-zinc-600">Ranking shared games…</p>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40"
+          >
+            <div className="aspect-[460/215] animate-pulse bg-zinc-800/50" />
+            <div className="space-y-2 p-3">
+              <div className="h-3 w-3/4 animate-pulse rounded bg-zinc-800/70" />
+              <div className="h-3 w-1/3 animate-pulse rounded bg-zinc-800/50" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RecommendationsError({
+  error,
+  onRetry,
+}: {
+  error: Error;
+  onRetry: () => void;
+}) {
+  let title = 'Could not rank recommendations';
+  let body = error.message;
+  if (error instanceof ApiError) {
+    if (error.code === 'UNAUTHORIZED') {
+      title = 'Your session expired';
+      body = 'Sign in with Steam again.';
+    } else if (error.code === 'TOO_FEW_FRIENDS' || error.code === 'TOO_MANY_FRIENDS') {
+      title = 'Squad size changed';
+      body = error.message;
+    }
+  }
+  return (
+    <section className="mt-8 rounded-lg border border-red-900/50 bg-red-950/20 p-6">
+      <div className="flex items-center gap-3">
+        <AlertCircle className="h-5 w-5 text-red-400" aria-hidden="true" />
+        <h2 className="text-sm font-semibold">{title}</h2>
+      </div>
+      <p className="mt-2 text-sm text-zinc-300">{body}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-4 rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-400"
+      >
+        Try again
+      </button>
+    </section>
   );
 }
