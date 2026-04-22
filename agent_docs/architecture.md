@@ -87,6 +87,7 @@ src/
 │   ├── rate-limiter.ts        Module-singleton token buckets (Store 200/5min, SteamSpy 1/sec)
 │   ├── recommend-service.ts   DB-fetch + buildRecommendation orchestration (used by /api/recommend + /api/sessions)
 │   ├── sessions.ts            getSquadSession helper for shareable results
+│   ├── squad-filters.ts       Pure client-side recommendation filter + sort helpers
 │   ├── steam-api.ts           Server-side Steam proxy, typed errors
 │   ├── steam-spy.ts           SteamSpy API client (optional, null on failure)
 │   ├── steam-store.ts         Steam Store API client (unauthenticated)
