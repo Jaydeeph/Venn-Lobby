@@ -314,6 +314,10 @@ export default function SquadReadyPage() {
             onUnplayedOnlyChange={setUnplayedOnly}
             sortOrder={sortOrder}
             onSortOrderChange={setSortOrder}
+            onRetry={() => {
+              recommend.refetch();
+            }}
+            recommendError={recommend.error ?? null}
           />
         ) : null}
       </div>
@@ -335,6 +339,8 @@ function Results({
   onUnplayedOnlyChange,
   sortOrder,
   onSortOrderChange,
+  onRetry,
+  recommendError,
 }: {
   data: FindGamesResponse;
   categoriesByAppId: Map<number, Array<{ id: number; description: string }>>;
@@ -349,6 +355,8 @@ function Results({
   onUnplayedOnlyChange: (v: boolean) => void;
   sortOrder: SortOrder;
   onSortOrderChange: (s: SortOrder) => void;
+  onRetry: () => void;
+  recommendError: Error | null;
 }) {
   const accessibleCount = data.members.filter((m) => m.libraryAccessible).length;
 
@@ -427,8 +435,10 @@ function Results({
         </section>
       )}
 
-      {recommendation === null ? (
-        <p className="mt-8 text-sm text-zinc-400">Ranking shared games…</p>
+      {recommendError ? (
+        <RecommendationsError error={recommendError} onRetry={onRetry} />
+      ) : recommendation === null ? (
+        <RecommendationsSkeleton />
       ) : recommendation.recommendations.length > 0 ? (
         <section className="mt-8">
           <div className="flex items-baseline justify-between">
@@ -805,5 +815,68 @@ function ShareLink({ href }: { href: string }) {
         {copied ? 'Copied' : 'Copy'}
       </button>
     </div>
+  );
+}
+
+function RecommendationsSkeleton() {
+  return (
+    <section className="mt-8">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+          Top recommendations
+        </h2>
+        <p className="text-xs text-zinc-600">Ranking shared games…</p>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div
+            key={i}
+            className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40"
+          >
+            <div className="aspect-[460/215] animate-pulse bg-zinc-800/50" />
+            <div className="space-y-2 p-3">
+              <div className="h-3 w-3/4 animate-pulse rounded bg-zinc-800/70" />
+              <div className="h-3 w-1/3 animate-pulse rounded bg-zinc-800/50" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RecommendationsError({
+  error,
+  onRetry,
+}: {
+  error: Error;
+  onRetry: () => void;
+}) {
+  let title = 'Could not rank recommendations';
+  let body = error.message;
+  if (error instanceof ApiError) {
+    if (error.code === 'UNAUTHORIZED') {
+      title = 'Your session expired';
+      body = 'Sign in with Steam again.';
+    } else if (error.code === 'TOO_FEW_FRIENDS' || error.code === 'TOO_MANY_FRIENDS') {
+      title = 'Squad size changed';
+      body = error.message;
+    }
+  }
+  return (
+    <section className="mt-8 rounded-lg border border-red-900/50 bg-red-950/20 p-6">
+      <div className="flex items-center gap-3">
+        <AlertCircle className="h-5 w-5 text-red-400" aria-hidden="true" />
+        <h2 className="text-sm font-semibold">{title}</h2>
+      </div>
+      <p className="mt-2 text-sm text-zinc-300">{body}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="mt-4 rounded-md bg-sky-500 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-400"
+      >
+        Try again
+      </button>
+    </section>
   );
 }
