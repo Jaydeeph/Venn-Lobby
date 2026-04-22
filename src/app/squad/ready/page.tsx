@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { AlertCircle, ChevronLeft, Lock, LogIn } from 'lucide-react';
@@ -209,16 +209,38 @@ export default function SquadReadyPage() {
     },
   });
 
+  const lastSubmittedRef = useRef<{
+    data: RecommendResponse;
+    familiarity: number;
+  } | null>(null);
+
   useEffect(() => {
     if (
       recommend.isSuccess &&
       recommend.data &&
       recommend.data.recommendations.length > 0 &&
-      !shareMutation.isPending
+      !shareMutation.isPending &&
+      (lastSubmittedRef.current?.data !== recommend.data ||
+        lastSubmittedRef.current?.familiarity !== debouncedFamiliarity)
     ) {
+      lastSubmittedRef.current = {
+        data: recommend.data,
+        familiarity: debouncedFamiliarity,
+      };
       shareMutation.mutate();
     }
-  }, [recommend.isSuccess, recommend.data, shareMutation]);
+    // shareMutation object is intentionally excluded: its ref is unstable across
+    // React Query observer transitions (useSyncExternalStore backing). We track
+    // the stable primitives (.isPending, .mutate) and use lastSubmittedRef to
+    // prevent re-firing on the pending→success transition.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    recommend.isSuccess,
+    recommend.data,
+    debouncedFamiliarity,
+    shareMutation.isPending,
+    shareMutation.mutate,
+  ]);
 
   const categoriesByAppId = useMemo(() => {
     const map = new Map<number, Array<{ id: number; description: string }>>();
