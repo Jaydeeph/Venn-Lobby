@@ -804,7 +804,7 @@ function ShareLink({ href }: { href: string }) {
       <input
         readOnly
         value={fullUrl}
-        className="flex-1 rounded-md border border-sky-900/60 bg-zinc-950 px-3 py-2 text-xs font-mono text-sky-100 focus:border-sky-600 focus:outline-none"
+        className="min-w-0 flex-1 rounded-md border border-sky-900/60 bg-zinc-950 px-3 py-2 text-xs font-mono text-sky-100 focus:border-sky-600 focus:outline-none"
         onFocus={(e) => e.currentTarget.select()}
       />
       <button
