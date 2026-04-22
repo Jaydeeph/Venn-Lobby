@@ -123,11 +123,11 @@ Three stages:
 2. **Profiling** — per-user preference vectors (genre affinity, tag affinity,
    mode preference), weighted by log2(1+playtime_hours) × recency factor
 3. **Scoring** — weight the candidates with 6 components:
-   - Genre Compatibility (0.30)
-   - Collective Playtime Signal (0.20)
-   - Recency Bonus (0.15)
-   - Engagement Balance (0.15)
-   - Novelty Factor (0.10)
+   - Genre Compatibility (0.35)
+   - Collective Playtime Signal (0.15)
+   - Recency Bonus (0.10)
+   - Engagement Balance (0.10)
+   - Novelty Factor (0.20)
    - Quality Floor (0.10)
 
 Full details in `docs/PLAN.md` Phase 4.
