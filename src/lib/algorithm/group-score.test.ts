@@ -130,12 +130,12 @@ describe('recencyBonus', () => {
 });
 
 describe('engagementBalance', () => {
-  it('returns 0 when no member has playtime', () => {
+  it('returns 1 when no member has playtime (unplayed → no dominance possible)', () => {
     const members: MemberLibrary[] = [
       { steamId: 'A', games: [{ appId: 1, playtimeForever: 0, playtime2Weeks: 0 }] },
       { steamId: 'B', games: [{ appId: 1, playtimeForever: 0, playtime2Weeks: 0 }] },
     ];
-    expect(engagementBalance(1, members)).toBe(0);
+    expect(engagementBalance(1, members)).toBe(1);
   });
 
   it('returns 1 when all members have equal playtime', () => {
@@ -304,5 +304,44 @@ describe('scoreCandidates', () => {
     const result = scoreCandidates(candidates, members, profiles, metadataByAppId);
     expect(result.length).toBe(1);
     expect(result[0].appId).toBe(1);
+  });
+
+  it('ranks an unplayed great-fit Metacritic-95 candidate at ≥70% match', () => {
+    // Regression test for Session 11 scoring rebalance: an unplayed game that
+    // perfectly matches the squad's genre + tag affinity and has a 95 metacritic
+    // should score competitively with already-played favourites (not be buried
+    // by playtime-dependent components).
+    const candidates: Candidate[] = [{ appId: 1 }];
+    const members: MemberLibrary[] = [
+      {
+        steamId: 'A',
+        games: [
+          { appId: 1, playtimeForever: 0, playtime2Weeks: 0 }, // owned, never played
+          { appId: 99, playtimeForever: 6000, playtime2Weeks: 0 }, // some library baseline
+        ],
+      },
+      {
+        steamId: 'B',
+        games: [
+          { appId: 1, playtimeForever: 0, playtime2Weeks: 0 },
+          { appId: 99, playtimeForever: 6000, playtime2Weeks: 0 },
+        ],
+      },
+    ];
+    const profiles = new Map([
+      ['A', profile({ Action: 1 }, { MOBA: 1 })],
+      ['B', profile({ Action: 1 }, { MOBA: 1 })],
+    ]);
+    const metadataByAppId = new Map<number, GameMetadataLite>([
+      [1, meta(1, {
+        genres: [{ id: '1', description: 'Action' }],
+        categories: [{ id: 1, description: 'Multi-player' }],
+        tags: [{ name: 'MOBA', count: 5000 }],
+        metacriticScore: 95,
+      })],
+    ]);
+    const result = scoreCandidates(candidates, members, profiles, metadataByAppId);
+    expect(result).toHaveLength(1);
+    expect(result[0].matchPercent).toBeGreaterThanOrEqual(70);
   });
 });

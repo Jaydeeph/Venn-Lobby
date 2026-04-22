@@ -3,6 +3,31 @@ import { db } from '@/lib/db';
 import { squadSessions } from '@/lib/db/schema';
 import { isAuthError, requireSession } from '@/lib/auth/dal';
 import { computeRecommendation } from '@/lib/recommend-service';
+import type { ScoringWeights } from '@/lib/algorithm/types';
+
+const WEIGHT_KEYS = [
+  'genreCompatibility',
+  'collectivePlaytime',
+  'recencyBonus',
+  'engagementBalance',
+  'noveltyFactor',
+  'qualityFloor',
+] as const;
+
+function parseWeights(raw: unknown): ScoringWeights | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  const out: Partial<ScoringWeights> = {};
+  for (const key of WEIGHT_KEYS) {
+    const v = obj[key];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1) {
+      return undefined;
+    }
+    out[key] = v;
+  }
+  return out as ScoringWeights;
+}
 
 const STEAMID64_REGEX = /^7656\d{13}$/;
 const MIN_FRIENDS = 1;
@@ -10,6 +35,7 @@ const MAX_FRIENDS = 5;
 
 interface RequestBody {
   friendSteamIds?: unknown;
+  weights?: unknown;
 }
 
 export async function POST(request: Request) {
@@ -51,7 +77,8 @@ export async function POST(request: Request) {
     }
 
     const allSteamIds = [session.steamId, ...friendIds];
-    const result = await computeRecommendation(session.steamId, friendIds);
+    const weights = parseWeights(body.weights);
+    const result = await computeRecommendation(session.steamId, friendIds, weights);
 
     const [row] = await db
       .insert(squadSessions)

@@ -20,11 +20,11 @@ export interface ScoringWeights {
 }
 
 export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
-  genreCompatibility: 0.30,
-  collectivePlaytime: 0.20,
-  recencyBonus: 0.15,
-  engagementBalance: 0.15,
-  noveltyFactor: 0.10,
+  genreCompatibility: 0.35,
+  collectivePlaytime: 0.15,
+  recencyBonus: 0.10,
+  engagementBalance: 0.10,
+  noveltyFactor: 0.20,
   qualityFloor: 0.10,
 };
 

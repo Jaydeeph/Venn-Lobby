@@ -87,7 +87,10 @@ export function engagementBalance(
     return g ? g.playtimeForever / 60 : 0;
   });
   const total = times.reduce((s, v) => s + v, 0);
-  if (total === 0) return 0;
+  // Unplayed game: no evidence of one-person dominance. Return 1.0 rather
+  // than penalising — consistent with noveltyFactor's behaviour in the same
+  // edge case.
+  if (total === 0) return 1;
   const mean = total / times.length;
   const variance = times.reduce((s, v) => s + (v - mean) ** 2, 0) / times.length;
   const std = Math.sqrt(variance);

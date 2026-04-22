@@ -10,6 +10,7 @@ import type {
   NearMiss,
   PreferenceProfile,
   ScoreBreakdown,
+  ScoringWeights,
 } from './types';
 
 const DEFAULT_TOP_N = 10;
@@ -63,6 +64,7 @@ export interface BuildRecommendationParams {
   currentUserSteamId: string;
   metadataByAppId: Map<number, GameMetadataFull>;
   topN?: number;
+  weights?: ScoringWeights;
 }
 
 function liteFromFull(full: GameMetadataFull): GameMetadataLite {
@@ -97,7 +99,7 @@ export function buildRecommendation(
   }
 
   const { candidates, nearMisses } = computeCandidates(memberLibraries, metadataLite);
-  const scored = scoreCandidates(candidates, memberLibraries, profiles, metadataLite);
+  const scored = scoreCandidates(candidates, memberLibraries, profiles, metadataLite, params.weights);
   const topScored = scored.slice(0, topN);
 
   const displayBySteamId = new Map<string, string | null>();
