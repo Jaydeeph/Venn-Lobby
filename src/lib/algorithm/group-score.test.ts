@@ -130,12 +130,12 @@ describe('recencyBonus', () => {
 });
 
 describe('engagementBalance', () => {
-  it('returns 0 when no member has playtime', () => {
+  it('returns 1 when no member has playtime (unplayed → no dominance possible)', () => {
     const members: MemberLibrary[] = [
       { steamId: 'A', games: [{ appId: 1, playtimeForever: 0, playtime2Weeks: 0 }] },
       { steamId: 'B', games: [{ appId: 1, playtimeForever: 0, playtime2Weeks: 0 }] },
     ];
-    expect(engagementBalance(1, members)).toBe(0);
+    expect(engagementBalance(1, members)).toBe(1);
   });
 
   it('returns 1 when all members have equal playtime', () => {
