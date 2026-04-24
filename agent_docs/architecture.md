@@ -69,9 +69,10 @@ src/
 │   └── providers.tsx          React Query + manual Zustand rehydrate
 ├── components/
 │   ├── ApiKeySetup.tsx        Guided key entry
-│   ├── GameCard.tsx           Shared across library + intersection grids
 │   ├── FriendCard.tsx         Picker row
-│   └── ManualSteamIdInput.tsx SteamID64 / profile URL / vanity parser
+│   ├── GameCard.tsx           Shared across library + intersection grids
+│   ├── ManualSteamIdInput.tsx SteamID64 / profile URL / vanity parser
+│   └── SpinTheWheel.tsx       Client-side reel; weighted-randomly picks one visible recommendation (weight = matchPercent); uses src/lib/weighted-pick.ts; pure visual polish on /squad/ready — no backend, no persistence; resets on filter/data change; not yet wired into /results/:sessionId
 ├── hooks/
 │   └── use-session.ts         React Query wrapper for /api/auth/session
 ├── lib/
