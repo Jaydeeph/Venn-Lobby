@@ -10,6 +10,7 @@ import { ApiError, apiFetch, MissingKeyError, readJsonOrError } from '@/lib/api-
 import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
 import { useSession } from '@/hooks/use-session';
 import { GameCard } from '@/components/GameCard';
+import { SpinTheWheel } from '@/components/SpinTheWheel';
 import {
   filterRecommendations,
   sortRecommendations,
@@ -136,6 +137,7 @@ export default function SquadReadyPage() {
   const [filterMode, setFilterMode] = useState<FilterMode>('all');
   const [unplayedOnly, setUnplayedOnly] = useState(false);
   const [sortOrder, setSortOrder] = useState<SortOrder>('match');
+  const [pickedAppId, setPickedAppId] = useState<number | null>(null);
 
   useEffect(() => {
     const handle = setTimeout(() => {
@@ -200,6 +202,10 @@ export default function SquadReadyPage() {
       return await readJsonOrError<RecommendResponse>(res);
     },
   });
+
+  useEffect(() => {
+    setPickedAppId(null);
+  }, [filterMode, unplayedOnly, sortOrder, recommend.data]);
 
   const shareMutation = useMutation<{ sessionId: string }, Error, void>({
     mutationFn: async () => {
@@ -314,6 +320,8 @@ export default function SquadReadyPage() {
             onUnplayedOnlyChange={setUnplayedOnly}
             sortOrder={sortOrder}
             onSortOrderChange={setSortOrder}
+            pickedAppId={pickedAppId}
+            onPickedAppIdChange={setPickedAppId}
             onRetry={() => {
               recommend.refetch();
             }}
@@ -339,6 +347,8 @@ function Results({
   onUnplayedOnlyChange,
   sortOrder,
   onSortOrderChange,
+  pickedAppId,
+  onPickedAppIdChange,
   onRetry,
   recommendError,
 }: {
@@ -355,6 +365,8 @@ function Results({
   onUnplayedOnlyChange: (v: boolean) => void;
   sortOrder: SortOrder;
   onSortOrderChange: (s: SortOrder) => void;
+  pickedAppId: number | null;
+  onPickedAppIdChange: (appId: number | null) => void;
   onRetry: () => void;
   recommendError: Error | null;
 }) {
@@ -477,25 +489,45 @@ function Results({
               );
             }
             return (
-              <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-                {filtered.map((g, i) => (
-                  <GameCard
-                    key={g.appId}
-                    priority={i < 4}
-                    game={{
-                      appId: g.appId,
-                      name: g.name,
-                      iconUrl: g.headerImageUrl,
-                      playtimeForever: 0,
-                      playtime2Weeks: 0,
-                      categories: g.categories,
-                      isFree: g.isFree,
-                      matchPercent: g.matchPercent,
-                      why: g.why,
-                    }}
-                  />
-                ))}
-              </div>
+              <>
+                <SpinTheWheel
+                  items={filtered.map((g) => ({
+                    appId: g.appId,
+                    name: g.name,
+                    headerImageUrl: g.headerImageUrl,
+                    matchPercent: g.matchPercent,
+                  }))}
+                  pickedAppId={pickedAppId}
+                  onPick={onPickedAppIdChange}
+                />
+                <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                  {filtered.map((g, i) => (
+                    <div
+                      key={g.appId}
+                      className={
+                        pickedAppId === g.appId
+                          ? 'rounded-lg ring-2 ring-sky-400 ring-offset-2 ring-offset-zinc-950 transition-shadow'
+                          : undefined
+                      }
+                    >
+                      <GameCard
+                        priority={i < 4}
+                        game={{
+                          appId: g.appId,
+                          name: g.name,
+                          iconUrl: g.headerImageUrl,
+                          playtimeForever: 0,
+                          playtime2Weeks: 0,
+                          categories: g.categories,
+                          isFree: g.isFree,
+                          matchPercent: g.matchPercent,
+                          why: g.why,
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </>
             );
           })()}
         </section>
