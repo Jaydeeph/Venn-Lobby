@@ -70,12 +70,11 @@ src/
 │       ├── recommend.ts
 │       └── types.ts
 ├── components/
+│   ├── ApiKeySetup.tsx
+│   ├── FriendCard.tsx
 │   ├── GameCard.tsx
-│   ├── FriendSelector.tsx
-│   ├── ScoreBar.tsx
-│   ├── FilterControls.tsx
-│   ├── PreferenceSliders.tsx
-│   └── ApiKeySetup.tsx
+│   ├── ManualSteamIdInput.tsx
+│   └── SpinTheWheel.tsx
 ├── stores/
 │   └── api-key.ts          # Zustand store wrapping localStorage
 └── types/
