@@ -429,4 +429,43 @@ describe('buildRecommendation', () => {
     expect(result.discovery[0].breakdown.genreTagFit).toBeGreaterThan(0);
     expect(result.discovery[0].breakdown.qualityFloor).toBeCloseTo(0.92);
   });
+
+  it('returns empty discovery when no member library is accessible', () => {
+    const result = buildRecommendation({
+      members: [
+        {
+          steamId: '76561198000000001',
+          displayName: 'A',
+          avatarUrl: null,
+          library: [],
+          libraryAccessible: false,
+        },
+        {
+          steamId: '76561198000000002',
+          displayName: 'B',
+          avatarUrl: null,
+          library: [],
+          libraryAccessible: false,
+        },
+      ],
+      currentUserSteamId: '76561198000000001',
+      metadataByAppId: new Map(),
+      discoveryMetadata: new Map([
+        [
+          500,
+          {
+            appId: 500,
+            name: 'Some Multiplayer Game',
+            headerImageUrl: null,
+            isFree: false,
+            genres: [{ id: '1', description: 'Action' }],
+            categories: [{ id: 1, description: 'Multi-player' }],
+            tags: [],
+            metacriticScore: 90,
+          },
+        ],
+      ]),
+    });
+    expect(result.discovery).toEqual([]);
+  });
 });

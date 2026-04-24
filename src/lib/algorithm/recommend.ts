@@ -164,6 +164,7 @@ export function buildRecommendation(
     if (!params.discoveryMetadata || params.discoveryMetadata.size === 0) return [];
 
     const profileList = Array.from(profiles.values());
+    if (profileList.length === 0) return [];
     const aggregate = buildAggregateProfile(profileList);
 
     const ownedAppIds = new Set<number>();
@@ -177,8 +178,8 @@ export function buildRecommendation(
     }
 
     const discoveryCandidates = selectDiscoveryCandidates(discoveryLite, ownedAppIds);
-    const scored = scoreDiscoveryCandidates(discoveryCandidates, aggregate);
-    const top = scored.slice(0, DISCOVERY_TOP_N);
+    const discoveryScored = scoreDiscoveryCandidates(discoveryCandidates, aggregate);
+    const top = discoveryScored.slice(0, DISCOVERY_TOP_N);
 
     return top.map((s) => {
       const full = params.discoveryMetadata!.get(s.appId);
