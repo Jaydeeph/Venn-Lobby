@@ -48,6 +48,8 @@ export function buildAggregateProfile(
   return {
     genreAffinity: renormalise(meanGenre),
     tagAffinity: renormalise(meanTag),
+    // multiplayerMode is intentionally not renormalised: it's a blend, not
+    // a distribution. A user with no mode signal correctly dilutes the mean.
     multiplayerMode: { coop: meanCoop, pvp: meanPvp, mmo: meanMmo },
   };
 }
