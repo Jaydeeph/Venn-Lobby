@@ -98,10 +98,40 @@ export async function computeRecommendation(
     });
   }
 
+  const ownedAppIdSet = new Set(allAppIds);
+  const broaderMetadataRows = await db
+    .select({
+      appId: gameMetadata.appId,
+      name: gameMetadata.name,
+      genres: gameMetadata.genres,
+      categories: gameMetadata.categories,
+      tags: gameMetadata.tags,
+      metacriticScore: gameMetadata.metacriticScore,
+      headerImageUrl: gameMetadata.headerImageUrl,
+      isFree: gameMetadata.isFree,
+    })
+    .from(gameMetadata);
+
+  const discoveryMetadata = new Map<number, GameMetadataFull>();
+  for (const row of broaderMetadataRows) {
+    if (ownedAppIdSet.has(row.appId)) continue;
+    discoveryMetadata.set(row.appId, {
+      appId: row.appId,
+      name: row.name,
+      genres: row.genres ?? [],
+      categories: row.categories ?? [],
+      tags: row.tags ?? [],
+      metacriticScore: row.metacriticScore ?? null,
+      headerImageUrl: row.headerImageUrl ?? null,
+      isFree: row.isFree,
+    });
+  }
+
   return buildRecommendation({
     members: memberInputs,
     currentUserSteamId,
     metadataByAppId,
     weights,
+    discoveryMetadata,
   });
 }
