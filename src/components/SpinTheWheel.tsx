@@ -1,5 +1,7 @@
 'use client';
 
+import Image from 'next/image';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dices, RotateCcw } from 'lucide-react';
 import { weightedPick } from '@/lib/weighted-pick';
 
@@ -16,18 +18,81 @@ interface Props {
   onPick: (appId: number | null) => void;
 }
 
+// Pixel width of each tile (must match the className `w-40`).
+const TILE_WIDTH_PX = 160;
+const TILE_GAP_PX = 12;
+const STRIDE_PX = TILE_WIDTH_PX + TILE_GAP_PX;
+// Number of "filler" tiles the reel scrolls through before landing.
+const REEL_LENGTH = 30;
+const SPIN_DURATION_MS = 2200;
+
+interface ReelSlot {
+  key: string;
+  game: SpinnableGame;
+}
+
+function buildReel(items: SpinnableGame[], chosen: SpinnableGame): ReelSlot[] {
+  const slots: ReelSlot[] = [];
+  for (let i = 0; i < REEL_LENGTH - 1; i++) {
+    const filler = items[Math.floor(Math.random() * items.length)];
+    slots.push({ key: `${i}-${filler.appId}`, game: filler });
+  }
+  slots.push({ key: `final-${chosen.appId}`, game: chosen });
+  return slots;
+}
+
 export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
-  const pickedGame =
-    pickedAppId !== null ? items.find((g) => g.appId === pickedAppId) ?? null : null;
+  const [spinning, setSpinning] = useState(false);
+  const [reel, setReel] = useState<ReelSlot[] | null>(null);
+  const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (revealTimerRef.current !== null) clearTimeout(revealTimerRef.current);
+    };
+  }, []);
+
+  // If the parent clears the pick (filters changed, or "Spin again"), collapse the reel.
+  useEffect(() => {
+    if (pickedAppId === null) {
+      setReel(null);
+      setSpinning(false);
+    }
+  }, [pickedAppId]);
+
+  const pickedGame = useMemo(
+    () =>
+      pickedAppId !== null ? items.find((g) => g.appId === pickedAppId) ?? null : null,
+    [items, pickedAppId],
+  );
 
   if (items.length === 0) return null;
 
   const handleSpin = () => {
     const chosen = weightedPick(items, (g) => Math.max(1, g.matchPercent));
-    onPick(chosen ? chosen.appId : null);
+    if (!chosen) return;
+    const nextReel = buildReel(items, chosen);
+    setReel(nextReel);
+    setSpinning(true);
+    revealTimerRef.current = setTimeout(() => {
+      setSpinning(false);
+      onPick(chosen.appId);
+    }, SPIN_DURATION_MS);
   };
 
-  const handleReset = () => onPick(null);
+  const handleReset = () => {
+    if (revealTimerRef.current !== null) {
+      clearTimeout(revealTimerRef.current);
+      revealTimerRef.current = null;
+    }
+    setReel(null);
+    setSpinning(false);
+    onPick(null);
+  };
+
+  // Final tile sits at index REEL_LENGTH - 1. Offset = its left edge minus the
+  // viewport centre. Viewport width is 3*stride (shown via overflow-hidden + w).
+  const finalOffsetPx = (REEL_LENGTH - 1) * STRIDE_PX - STRIDE_PX; // centre of 3-wide viewport
 
   return (
     <section className="mt-6 rounded-lg border border-zinc-800 bg-zinc-900/40 p-4">
@@ -38,7 +103,64 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
         </p>
       </div>
 
-      {pickedGame ? (
+      {reel && (
+        <div
+          className="relative mt-3 overflow-hidden rounded-md border border-zinc-800 bg-zinc-950"
+          style={{ width: STRIDE_PX * 3 - TILE_GAP_PX, height: 108 }}
+          aria-hidden="true"
+        >
+          <div
+            className="flex gap-3 p-2"
+            style={{
+              transform: `translateX(${spinning ? -finalOffsetPx : -finalOffsetPx}px)`,
+              transition: spinning
+                ? `transform ${SPIN_DURATION_MS}ms cubic-bezier(0.16, 0.84, 0.24, 1)`
+                : 'none',
+              // Starting position: first tile left-aligned.
+              // Use a CSS variable via key change to force the browser to see the
+              // "from" state (0) before the "to" state (-finalOffsetPx).
+            }}
+            ref={(el) => {
+              if (!el) return;
+              if (spinning) {
+                // Force a reflow so the transition kicks in from the 0 baseline.
+                el.style.transform = 'translateX(0px)';
+                void el.offsetWidth;
+                el.style.transform = `translateX(${-finalOffsetPx}px)`;
+              }
+            }}
+          >
+            {reel.map((slot) => (
+              <div
+                key={slot.key}
+                className="shrink-0 overflow-hidden rounded-md border border-zinc-800 bg-zinc-900"
+                style={{ width: TILE_WIDTH_PX }}
+              >
+                <div className="relative aspect-[460/215] bg-zinc-900">
+                  {slot.game.headerImageUrl ? (
+                    <Image
+                      src={slot.game.headerImageUrl}
+                      alt=""
+                      fill
+                      sizes="160px"
+                      className="object-cover"
+                    />
+                  ) : null}
+                </div>
+                <p className="truncate px-2 py-1 text-[11px] font-medium text-zinc-200">
+                  {slot.game.name ?? `App ${slot.game.appId}`}
+                </p>
+              </div>
+            ))}
+          </div>
+          <div
+            className="pointer-events-none absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-sky-400/70"
+            aria-hidden="true"
+          />
+        </div>
+      )}
+
+      {pickedGame && !spinning ? (
         <div className="mt-3 flex items-center justify-between gap-4 rounded-md border border-sky-900/50 bg-sky-950/30 p-3">
           <div className="min-w-0">
             <p className="text-xs uppercase tracking-wide text-sky-300/70">The wheel says…</p>
@@ -57,7 +179,7 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Spin again
           </button>
         </div>
-      ) : (
+      ) : !reel ? (
         <button
           type="button"
           onClick={handleSpin}
@@ -65,7 +187,7 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
         >
           <Dices className="h-4 w-4" aria-hidden="true" /> Spin the wheel
         </button>
-      )}
+      ) : null}
     </section>
   );
 }
