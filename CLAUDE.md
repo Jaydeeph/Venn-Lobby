@@ -61,7 +61,9 @@ src/
 │   │   ├── schema.ts       # Drizzle schema
 │   │   └── index.ts        # Neon client
 │   └── algorithm/
+│       ├── aggregate-profile.ts
 │       ├── candidates.ts
+│       ├── discovery.ts
 │       ├── explain.ts
 │       ├── group-score.ts
 │       ├── multiplayer.ts
@@ -130,6 +132,15 @@ Three stages:
    - Quality Floor (0.10)
 
 Full details in `docs/PLAN.md` Phase 4.
+
+### Discovery Mode
+
+When `candidates.length < 10` (multiplayer-filtered intersection), an
+additional "Games to try together" list is computed: aggregate squad
+preference profile (mean + renormalise) is scored against multiplayer
+games in the broader `game_metadata` cache that nobody in the squad owns.
+Simplified weights: 0.7 genre/tag fit + 0.3 quality floor. Top 6 returned
+in `response.discovery`. Full details in `agent_docs/algorithm.md`.
 
 ## Rate Limiting
 

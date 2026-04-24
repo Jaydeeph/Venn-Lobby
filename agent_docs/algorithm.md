@@ -21,6 +21,8 @@ All under `src/lib/algorithm/`:
 | `group-score.ts` | `scoreCandidates(candidates, members, profiles, metadataByAppId, weights?)` → ranked `ScoredGame[]`. Exports each of the 6 component functions so callers can introspect individual signals. |
 | `explain.ts` | `explainMatch(scored)` → short English prose about the top 2 components. |
 | `recommend.ts` | `buildRecommendation({ members, currentUserSteamId, metadataByAppId })` → `RecommendResponse` with members, top-10 ranked recommendations, top-3 near-misses, warnings. Pure glue over the other modules. |
+| `aggregate-profile.ts` | `buildAggregateProfile(profiles)` → mean of per-user `PreferenceProfile`s, renormalised. Used by Discovery Mode. |
+| `discovery.ts` | `selectDiscoveryCandidates(metadata, ownedAppIds)` filters to multiplayer non-owned games. `scoreDiscoveryCandidates(candidates, aggProfile, weights?)` ranks them with a 2-component score (genre/tag fit + quality floor). |
 
 ## Formulas
 
@@ -54,6 +56,42 @@ multiplayerMode = split of (coopRaw, pvpRaw, mmoRaw)
 | Quality Floor | 0.10 | `metacritic/100` (default 0.7) |
 
 Total × 100 = `matchPercent`.
+
+## Discovery Mode
+
+Triggered when fewer than 10 multiplayer candidates land in the intersection.
+Returns up to 6 games nobody in the squad owns yet, ranked by a simplified
+2-component score against the squad's *aggregate* preference profile.
+
+### Aggregate profile
+
+```
+genreAffinity = renormalise(mean of per-user genreAffinity vectors)
+tagAffinity   = renormalise(mean of per-user tagAffinity vectors)
+multiplayerMode = element-wise mean (no renormalisation; preserves
+                  magnitudes when nobody plays multiplayer)
+```
+
+### Scoring
+
+| Component | Weight | Formula |
+|---|---|---|
+| Genre/Tag Fit | 0.7 | `0.5 × Σ aggProfile.genreAffinity[g] + 0.5 × Σ aggProfile.tagAffinity[t]` (top 10 tags only) |
+| Quality Floor | 0.3 | `metacritic / 100` (default 0.7) |
+
+Total × 100 = `matchPercent`. Component-zero ranges from 21 (fallback quality
+on a no-fit game) to 100 (perfect fit + Metacritic 100). The four
+play-history components from the main scoring formula are dropped because
+unowned games have no playtime signal.
+
+### Pipeline
+
+`recommend-service.ts` fetches the full `game_metadata` table (excluding
+appIds owned by any squad member) into `discoveryMetadata`. If
+`candidates.length < 10`, `buildRecommendation()` builds the aggregate
+profile, filters to multiplayer-only candidates via
+`selectDiscoveryCandidates`, scores them, and returns the top 6 in
+`RecommendResponse.discovery`. Otherwise `discovery` is `[]`.
 
 ## Deferred vs PLAN.md
 
