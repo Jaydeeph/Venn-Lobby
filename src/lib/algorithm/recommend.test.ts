@@ -294,4 +294,139 @@ describe('buildRecommendation', () => {
     });
     expect(result.recommendations.map((r) => r.appId)).toEqual([1]);
   });
+
+  it('returns an empty discovery list when no discoveryMetadata is provided', () => {
+    const result = buildRecommendation({
+      members: [],
+      currentUserSteamId: '76561198000000001',
+      metadataByAppId: new Map(),
+    });
+    expect(result.discovery).toEqual([]);
+  });
+
+  it('returns an empty discovery list when intersection is plentiful', () => {
+    // Build a synthetic squad with 10+ multiplayer games in common.
+    const owned: MemberLibraryEntry[] = [];
+    const meta = new Map<number, GameMetadataFull>();
+    for (let appId = 1; appId <= 12; appId++) {
+      owned.push({ appId, playtimeForever: 60, playtime2Weeks: 0 });
+      meta.set(appId, {
+        appId,
+        name: `Game ${appId}`,
+        headerImageUrl: null,
+        isFree: false,
+        genres: [{ id: '1', description: 'Action' }],
+        categories: [{ id: 1, description: 'Multi-player' }],
+        tags: [],
+        metacriticScore: 80,
+      });
+    }
+    const result = buildRecommendation({
+      members: [
+        {
+          steamId: '76561198000000001',
+          displayName: 'A',
+          avatarUrl: null,
+          library: owned,
+          libraryAccessible: true,
+        },
+        {
+          steamId: '76561198000000002',
+          displayName: 'B',
+          avatarUrl: null,
+          library: owned,
+          libraryAccessible: true,
+        },
+      ],
+      currentUserSteamId: '76561198000000001',
+      metadataByAppId: meta,
+      discoveryMetadata: new Map([
+        [
+          999,
+          {
+            appId: 999,
+            name: 'Discovery Game',
+            headerImageUrl: null,
+            isFree: false,
+            genres: [{ id: '1', description: 'Action' }],
+            categories: [{ id: 1, description: 'Multi-player' }],
+            tags: [],
+            metacriticScore: 90,
+          },
+        ],
+      ]),
+    });
+    // Intersection has 12 multiplayer games — above threshold.
+    expect(result.discovery).toEqual([]);
+  });
+
+  it('populates discovery when intersection is thin', () => {
+    const owned: MemberLibraryEntry[] = [
+      { appId: 1, playtimeForever: 600, playtime2Weeks: 0 },
+    ];
+    const ownedMeta = new Map<number, GameMetadataFull>([
+      [
+        1,
+        {
+          appId: 1,
+          name: 'The Only Game',
+          headerImageUrl: null,
+          isFree: false,
+          genres: [{ id: '1', description: 'Action' }],
+          categories: [{ id: 1, description: 'Multi-player' }],
+          tags: [{ name: 'FPS', count: 100 }],
+          metacriticScore: 70,
+        },
+      ],
+    ]);
+    const discoveryMeta = new Map<number, GameMetadataFull>([
+      [
+        500,
+        {
+          appId: 500,
+          name: 'A Great Discovery',
+          headerImageUrl: 'https://example.com/header.jpg',
+          isFree: false,
+          genres: [{ id: '1', description: 'Action' }],
+          categories: [{ id: 1, description: 'Multi-player' }],
+          tags: [{ name: 'FPS', count: 200 }],
+          metacriticScore: 92,
+        },
+      ],
+      // appId 1 must NOT appear in discovery (already owned).
+      [
+        1,
+        ownedMeta.get(1)!,
+      ],
+    ]);
+
+    const result = buildRecommendation({
+      members: [
+        {
+          steamId: '76561198000000001',
+          displayName: 'A',
+          avatarUrl: null,
+          library: owned,
+          libraryAccessible: true,
+        },
+        {
+          steamId: '76561198000000002',
+          displayName: 'B',
+          avatarUrl: null,
+          library: owned,
+          libraryAccessible: true,
+        },
+      ],
+      currentUserSteamId: '76561198000000001',
+      metadataByAppId: ownedMeta,
+      discoveryMetadata: discoveryMeta,
+    });
+
+    expect(result.discovery).toHaveLength(1);
+    expect(result.discovery[0].appId).toBe(500);
+    expect(result.discovery[0].name).toBe('A Great Discovery');
+    expect(result.discovery[0].matchPercent).toBeGreaterThan(0);
+    expect(result.discovery[0].breakdown.genreTagFit).toBeGreaterThan(0);
+    expect(result.discovery[0].breakdown.qualityFloor).toBeCloseTo(0.92);
+  });
 });
