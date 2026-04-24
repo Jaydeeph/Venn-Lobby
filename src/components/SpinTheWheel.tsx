@@ -55,6 +55,10 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
   // If the parent clears the pick (filters changed, or "Spin again"), collapse the reel.
   useEffect(() => {
     if (pickedAppId === null) {
+      if (revealTimerRef.current !== null) {
+        clearTimeout(revealTimerRef.current);
+        revealTimerRef.current = null;
+      }
       setReel(null);
       setSpinning(false);
     }
@@ -112,7 +116,7 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
           <div
             className="flex gap-3 p-2"
             style={{
-              transform: `translateX(${spinning ? -finalOffsetPx : -finalOffsetPx}px)`,
+              transform: `translateX(${-finalOffsetPx}px)`,
               transition: spinning
                 ? `transform ${SPIN_DURATION_MS}ms cubic-bezier(0.16, 0.84, 0.24, 1)`
                 : 'none',
