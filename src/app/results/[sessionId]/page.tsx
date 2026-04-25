@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { AlertCircle, ChevronLeft } from 'lucide-react';
-import { GameCard } from '@/components/GameCard';
+import { SquadResults } from '@/components/SquadResults';
 import { getSquadSession } from '@/lib/sessions';
 
 interface Props {
@@ -126,94 +126,7 @@ export default async function ResultsPage({ params }: Props) {
           </section>
         )}
 
-        {result.recommendations.length > 0 && (
-          <section className="mt-8">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-              Top recommendations
-            </h2>
-            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {result.recommendations.map((g, i) => (
-                <GameCard
-                  key={g.appId}
-                  priority={i < 4}
-                  game={{
-                    appId: g.appId,
-                    name: g.name,
-                    iconUrl: g.headerImageUrl,
-                    playtimeForever: 0,
-                    playtime2Weeks: 0,
-                    categories: g.categories,
-                    isFree: g.isFree,
-                    matchPercent: g.matchPercent,
-                    why: g.why,
-                  }}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {result.discovery && result.discovery.length > 0 && (
-          <section className="mt-10">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-              Games to try together
-            </h2>
-            <p className="mt-1 text-xs text-zinc-600">
-              Nobody in this squad owns these yet — picked to fit collective taste
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {result.discovery.map((g, i) => (
-                <GameCard
-                  key={g.appId}
-                  priority={i < 4}
-                  game={{
-                    appId: g.appId,
-                    name: g.name,
-                    iconUrl: g.headerImageUrl,
-                    playtimeForever: 0,
-                    playtime2Weeks: 0,
-                    categories: g.categories,
-                    isFree: g.isFree,
-                    matchPercent: g.matchPercent,
-                  }}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {result.nearMisses.length > 0 && (
-          <section className="mt-10">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
-              Near misses
-            </h2>
-            <p className="mt-1 text-xs text-zinc-600">
-              Games most of the squad owns — see who&apos;s missing below each card
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-              {result.nearMisses.map((nm, i) => (
-                <div
-                  key={nm.appId}
-                  className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-900/40"
-                >
-                  <GameCard
-                    priority={i < 4}
-                    game={{
-                      appId: nm.appId,
-                      name: nm.name,
-                      iconUrl: nm.headerImageUrl,
-                      playtimeForever: 0,
-                      playtime2Weeks: 0,
-                    }}
-                  />
-                  <p className="border-t border-zinc-800 bg-amber-950/10 px-3 py-2 text-xs text-amber-200/90">
-                    Missing: {nm.missingDisplayNames.join(', ')}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
+        <SquadResults sessionId={sessionId} result={result} />
       </div>
     </div>
   );
