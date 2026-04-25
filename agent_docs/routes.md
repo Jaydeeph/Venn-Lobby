@@ -16,6 +16,8 @@ All under `src/app/`. `api/*/route.ts` are handlers; the rest are pages.
 | `/api/steam/resolve-vanity?vanity=X` | GET  | ✅        | —              | Utility; returns `{ steamId }` |
 | `/api/recommend`                  | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, recommendations, nearMisses, warnings }`. Reads DB only; call `/api/squad/find-games` first to populate libraries. |
 | `/api/sessions`                   | POST   | —         | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ sessionId, result }`. Persists snapshot in `squad_sessions` (30-day TTL). |
+| `/api/sessions/:sessionId/votes`  | GET    | —         | optional       | Returns `{ tallies, myVotes, viewerStatus, squadSize }`. Public — no auth required. 404 on missing/expired. When unauthenticated, `myVotes` is empty and `viewerStatus` is `signed-out`. |
+| `/api/sessions/:sessionId/votes`  | POST   | —         | ✅ + squad     | Toggle a vote. Body `{ appId: number, vote: boolean }`. 403 `NOT_IN_SQUAD` if the authenticated user is not in the session's `steamIds` array. Idempotent: `vote: true` is INSERT-ON-CONFLICT-DO-NOTHING; `vote: false` is DELETE. Returns the same shape as GET, post-toggle. |
 | `/api/squad/find-games`           | POST   | ✅        | ✅             | Body `{ friendSteamIds: string[] }` (1–5); returns `{ members, intersection, warnings }` |
 | `/api/enrich/batch`               | POST   | —         | —              | Body `{ appIds: number[] }` (1–25); returns `{ enriched, cached, failed }`. Unauthenticated — Store API is public. |
 

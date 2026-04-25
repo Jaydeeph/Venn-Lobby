@@ -57,6 +57,24 @@ Defined in `src/lib/db/schema.ts`:
 | game_metadata   | Shared cache of game name / header image / enrichment fields. PK=appId. `fetched_at` = enrichment-freshness signal (Phase 3). |
 | user_games      | Per-user library. Composite PK `(user_id, app_id)`, FK user_id → users.id ON DELETE CASCADE. `fetched_at` drives 15-min library cache. |
 | squad_sessions  | Reserved for shareable result links (not yet wired). UUID PK, `text[]` of steam_ids, JSONB results, 30-day TTL default. |
+| squad_votes     | Approval-vote rows for `/results/:sessionId`. Composite PK `(session_id, voter_steam_id, app_id)`, FK session_id → squad_sessions.id ON DELETE CASCADE. See section below. |
+
+### `squad_votes`
+
+Approval-vote rows for squad members on a given session's recommendations.
+
+| Column | Type | Notes |
+|---|---|---|
+| `session_id` | uuid | FK → `squad_sessions(id)` ON DELETE CASCADE |
+| `voter_steam_id` | varchar(20) | Steam ID of the voter (no FK; voters may not exist in `users` if they signed in without a squad) |
+| `app_id` | integer | Game being voted on |
+| `created_at` | timestamptz | Insertion time, defaults to NOW() |
+
+Primary key: `(session_id, voter_steam_id, app_id)` — one row per (session, voter, game). Toggling a vote = INSERT-ON-CONFLICT-DO-NOTHING or DELETE.
+
+Index `idx_squad_votes_session(session_id)` supports the per-session count-by-app queries.
+
+Squad membership is enforced at the API layer via `squad_sessions.steamIds.includes(voterSteamId)` — the schema does not enforce it (the FK to `users` is absent on purpose).
 
 ## Steam API wrapper
 

@@ -45,7 +45,7 @@ src/
 │   │   ├── friends/        # Friend list endpoints
 │   │   ├── library/        # Game library endpoints
 │   │   ├── recommend/      # Recommendation algorithm
-│   │   ├── sessions/       # Shareable session persistence
+│   │   ├── sessions/       # Shareable session persistence + group voting
 │   │   ├── squad/          # Squad selection and game finding
 │   │   ├── steam/          # Steam utility endpoints
 │   │   └── validate-key/   # API key validation
@@ -76,7 +76,9 @@ src/
 │   ├── FriendCard.tsx
 │   ├── GameCard.tsx
 │   ├── ManualSteamIdInput.tsx
-│   └── SpinTheWheel.tsx
+│   ├── SpinTheWheel.tsx
+│   ├── SquadResults.tsx
+│   └── VoteButton.tsx
 ├── stores/
 │   └── api-key.ts          # Zustand store wrapping localStorage
 └── types/
@@ -114,6 +116,8 @@ src/
 | /api/enrich/:appId   | No            | No                  | Store API is unauthenticated   |
 | /api/recommend       | No            | Yes                 | Reads DB only; call /api/squad/find-games first |
 | /api/sessions        | No            | Yes                 | Persists shareable snapshot (public view is the `/results/:sessionId` page, not an API route) |
+| /api/sessions/:id/votes (GET)  | No  | No (optional)       | Public tallies; viewerStatus = 'signed-out' when no cookie |
+| /api/sessions/:id/votes (POST) | No  | Yes + squad member  | Toggle vote; 403 if not in squad.steamIds                  |
 
 ## Algorithm Reference
 
