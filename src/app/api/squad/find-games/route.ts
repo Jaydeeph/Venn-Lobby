@@ -3,6 +3,7 @@ import { and, eq, inArray, notInArray, sql } from 'drizzle-orm';
 import { db } from '@/lib/db';
 import { gameMetadata, userGames, users } from '@/lib/db/schema';
 import { isAuthError, requireSession } from '@/lib/auth/dal';
+import { isMultiplayer } from '@/lib/algorithm/multiplayer';
 import {
   extractApiKey,
   getOwnedGames,
@@ -231,23 +232,35 @@ export async function POST(request: Request) {
           totalPlaytime: sql<number>`SUM(${userGames.playtimeForever})::int`.mapWith(Number),
           name: gameMetadata.name,
           headerImageUrl: gameMetadata.headerImageUrl,
+          categories: gameMetadata.categories,
         })
         .from(userGames)
         .innerJoin(users, eq(users.id, userGames.userId))
         .leftJoin(gameMetadata, eq(gameMetadata.appId, userGames.appId))
         .where(inArray(users.steamId, accessibleSteamIds))
-        .groupBy(userGames.appId, gameMetadata.name, gameMetadata.headerImageUrl)
+        .groupBy(
+          userGames.appId,
+          gameMetadata.name,
+          gameMetadata.headerImageUrl,
+          gameMetadata.categories,
+        )
         .having(sql`COUNT(DISTINCT ${userGames.userId}) = ${accessibleSteamIds.length}`)
         .orderBy(sql`SUM(${userGames.playtimeForever}) DESC`);
 
-      intersection = rows.map((r) => ({
-        appId: r.appId,
-        name: r.name,
-        iconUrl:
-          r.headerImageUrl ??
-          `https://cdn.akamai.steamstatic.com/steam/apps/${r.appId}/header.jpg`,
-        totalPlaytime: r.totalPlaytime ?? 0,
-      }));
+      // Hide games we know to be singleplayer. When categories are absent
+      // (game not yet enriched), keep the row — first-visit users still see
+      // their full intersection, and singleplayer titles drop off naturally
+      // once enrichment populates categories on subsequent loads.
+      intersection = rows
+        .filter((r) => !r.categories || r.categories.length === 0 || isMultiplayer(r.categories))
+        .map((r) => ({
+          appId: r.appId,
+          name: r.name,
+          iconUrl:
+            r.headerImageUrl ??
+            `https://cdn.akamai.steamstatic.com/steam/apps/${r.appId}/header.jpg`,
+          totalPlaytime: r.totalPlaytime ?? 0,
+        }));
     }
 
     const members: MemberOut[] = allSteamIds.map((steamId) => {
