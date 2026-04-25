@@ -74,8 +74,28 @@ export const squadSessions = pgTable(
   (table) => [index('idx_squad_sessions_expires').on(table.expiresAt)],
 );
 
+export const squadVotes = pgTable(
+  'squad_votes',
+  {
+    sessionId: uuid('session_id')
+      .notNull()
+      .references(() => squadSessions.id, { onDelete: 'cascade' }),
+    voterSteamId: varchar('voter_steam_id', { length: 20 }).notNull(),
+    appId: integer('app_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.sessionId, table.voterSteamId, table.appId] }),
+    index('idx_squad_votes_session').on(table.sessionId),
+  ],
+);
+
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
 export type GameMetadata = typeof gameMetadata.$inferSelect;
 export type UserGame = typeof userGames.$inferSelect;
 export type SquadSession = typeof squadSessions.$inferSelect;
+export type SquadVote = typeof squadVotes.$inferSelect;
+export type NewSquadVote = typeof squadVotes.$inferInsert;
