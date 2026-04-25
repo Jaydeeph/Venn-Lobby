@@ -76,3 +76,24 @@ export interface GameMetadataFull extends GameMetadataLite {
   headerImageUrl: string | null;
   isFree: boolean;
 }
+
+export interface DiscoveryScoreBreakdown {
+  genreTagFit: number;
+  qualityFloor: number;
+}
+
+export interface DiscoveryWeights {
+  genreTagFit: number;
+  qualityFloor: number;
+}
+
+export const DEFAULT_DISCOVERY_WEIGHTS: DiscoveryWeights = {
+  genreTagFit: 0.7,
+  qualityFloor: 0.3,
+};
+
+export interface DiscoveredGameScored {
+  appId: number;
+  matchPercent: number;
+  breakdown: DiscoveryScoreBreakdown;
+}

@@ -113,6 +113,19 @@ scripts/                       One-off operational scripts
 └── seed-metadata.ts           Warm game_metadata cache with ~250 top games
 ```
 
+## Discovery Mode
+
+**Discovery Mode** is a fallback that activates when the squad's intersection
+has fewer than 10 multiplayer candidates. The recommend-service fetches the
+full `game_metadata` cache (minus owned appIds) and `buildRecommendation`
+scores them against an aggregate squad profile — see `agent_docs/algorithm.md`
+for the formulas. The output is shipped in `RecommendResponse.discovery` and
+rendered as a "Games to try together" section on both `/squad/ready` and
+`/results/:sessionId`. The `squad_sessions.results` JSONB column is already
+typed as `$type<RecommendResponse>()` so the new field is persisted without
+schema work; UI code defensively guards `result.discovery ?? []` for
+pre-Discovery sessions.
+
 ## Progress
 
 Phase 0, 1, 2 complete. Phase 3 complete (Sessions 6-7). Phase 4 complete

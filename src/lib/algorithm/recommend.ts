@@ -2,7 +2,13 @@ import { buildPreferenceProfile } from './preference-profile';
 import { computeCandidates } from './candidates';
 import { scoreCandidates } from './group-score';
 import { explainMatch } from './explain';
+import { buildAggregateProfile } from './aggregate-profile';
+import {
+  selectDiscoveryCandidates,
+  scoreDiscoveryCandidates,
+} from './discovery';
 import type {
+  DiscoveryScoreBreakdown,
   GameMetadataFull,
   GameMetadataLite,
   MemberLibrary,
@@ -14,6 +20,8 @@ import type {
 } from './types';
 
 const DEFAULT_TOP_N = 10;
+const DISCOVERY_TRIGGER_THRESHOLD = 10;
+const DISCOVERY_TOP_N = 6;
 
 export interface RecommendMemberInput {
   steamId: string;
@@ -52,10 +60,21 @@ export interface RecommendedNearMiss {
   missingDisplayNames: string[];
 }
 
+export interface DiscoveredGame {
+  appId: number;
+  name: string | null;
+  headerImageUrl: string | null;
+  matchPercent: number;
+  breakdown: DiscoveryScoreBreakdown;
+  categories: Array<{ id: number; description: string }>;
+  isFree: boolean;
+}
+
 export interface RecommendResponse {
   members: RecommendMember[];
   recommendations: RecommendedGame[];
   nearMisses: RecommendedNearMiss[];
+  discovery: DiscoveredGame[];
   warnings: string[];
 }
 
@@ -65,6 +84,13 @@ export interface BuildRecommendationParams {
   metadataByAppId: Map<number, GameMetadataFull>;
   topN?: number;
   weights?: ScoringWeights;
+  /**
+   * Broader metadata pool for Discovery Mode. When provided AND the
+   * intersection has fewer than DISCOVERY_TRIGGER_THRESHOLD candidates,
+   * scored discovery games are returned in `response.discovery`. When
+   * omitted or empty, `response.discovery` is `[]`.
+   */
+  discoveryMetadata?: Map<number, GameMetadataFull>;
 }
 
 function liteFromFull(full: GameMetadataFull): GameMetadataLite {
@@ -133,6 +159,42 @@ export function buildRecommendation(
     };
   });
 
+  const discovery: DiscoveredGame[] = (() => {
+    if (candidates.length >= DISCOVERY_TRIGGER_THRESHOLD) return [];
+    if (!params.discoveryMetadata || params.discoveryMetadata.size === 0) return [];
+
+    const profileList = Array.from(profiles.values());
+    if (profileList.length === 0) return [];
+    const aggregate = buildAggregateProfile(profileList);
+
+    const ownedAppIds = new Set<number>();
+    for (const m of members) {
+      for (const g of m.library) ownedAppIds.add(g.appId);
+    }
+
+    const discoveryLite = new Map<number, GameMetadataLite>();
+    for (const [appId, full] of params.discoveryMetadata.entries()) {
+      discoveryLite.set(appId, liteFromFull(full));
+    }
+
+    const discoveryCandidates = selectDiscoveryCandidates(discoveryLite, ownedAppIds);
+    const discoveryScored = scoreDiscoveryCandidates(discoveryCandidates, aggregate);
+    const top = discoveryScored.slice(0, DISCOVERY_TOP_N);
+
+    return top.map((s) => {
+      const full = params.discoveryMetadata!.get(s.appId);
+      return {
+        appId: s.appId,
+        name: full?.name ?? null,
+        headerImageUrl: full?.headerImageUrl ?? null,
+        matchPercent: s.matchPercent,
+        breakdown: s.breakdown,
+        categories: full?.categories ?? [],
+        isFree: full?.isFree ?? false,
+      };
+    });
+  })();
+
   const membersOut: RecommendMember[] = members.map((m) => ({
     steamId: m.steamId,
     displayName: m.displayName,
@@ -154,6 +216,7 @@ export function buildRecommendation(
     members: membersOut,
     recommendations,
     nearMisses: recommendedNearMisses,
+    discovery,
     warnings,
   };
 }

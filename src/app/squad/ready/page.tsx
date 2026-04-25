@@ -81,10 +81,26 @@ interface RecommendedNearMiss {
   missingDisplayNames: string[];
 }
 
+interface DiscoveryBreakdown {
+  genreTagFit: number;
+  qualityFloor: number;
+}
+
+interface DiscoveredGame {
+  appId: number;
+  name: string | null;
+  headerImageUrl: string | null;
+  matchPercent: number;
+  breakdown: DiscoveryBreakdown;
+  categories: Array<{ id: number; description: string }>;
+  isFree: boolean;
+}
+
 interface RecommendResponse {
   members: FindGamesResponse['members'];
   recommendations: RecommendedGame[];
   nearMisses: RecommendedNearMiss[];
+  discovery: DiscoveredGame[];
   warnings: string[];
 }
 
@@ -532,6 +548,37 @@ function Results({
           })()}
         </section>
       ) : null}
+
+      {recommendation !== null &&
+        recommendation.discovery &&
+        recommendation.discovery.length > 0 && (
+          <section className="mt-10">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+              Games to try together
+            </h2>
+            <p className="mt-1 text-xs text-zinc-600">
+              Nobody in the squad owns these yet — picked to fit your collective taste
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {recommendation.discovery.map((g, i) => (
+                <GameCard
+                  key={g.appId}
+                  priority={i < 4}
+                  game={{
+                    appId: g.appId,
+                    name: g.name,
+                    iconUrl: g.headerImageUrl,
+                    playtimeForever: 0,
+                    playtime2Weeks: 0,
+                    categories: g.categories,
+                    isFree: g.isFree,
+                    matchPercent: g.matchPercent,
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
       {recommendation !== null && recommendation.nearMisses.length > 0 && (
         <section className="mt-10">

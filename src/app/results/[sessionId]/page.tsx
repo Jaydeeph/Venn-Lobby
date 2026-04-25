@@ -153,6 +153,35 @@ export default async function ResultsPage({ params }: Props) {
           </section>
         )}
 
+        {result.discovery && result.discovery.length > 0 && (
+          <section className="mt-10">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
+              Games to try together
+            </h2>
+            <p className="mt-1 text-xs text-zinc-600">
+              Nobody in this squad owns these yet — picked to fit collective taste
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {result.discovery.map((g, i) => (
+                <GameCard
+                  key={g.appId}
+                  priority={i < 4}
+                  game={{
+                    appId: g.appId,
+                    name: g.name,
+                    iconUrl: g.headerImageUrl,
+                    playtimeForever: 0,
+                    playtime2Weeks: 0,
+                    categories: g.categories,
+                    isFree: g.isFree,
+                    matchPercent: g.matchPercent,
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         {result.nearMisses.length > 0 && (
           <section className="mt-10">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
