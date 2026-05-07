@@ -16,17 +16,31 @@ interface SpinSelectionState {
 // array and rehydrate as a Set in `merge` below.
 const setAwareStorage: PersistStorage<{ selected: Set<number> }> = {
   getItem: (key) => {
-    const raw = typeof window === 'undefined' ? null : localStorage.getItem(key);
-    return raw === null ? null : JSON.parse(raw);
+    if (typeof window === 'undefined') return null;
+    const raw = localStorage.getItem(key);
+    if (raw === null) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return null;
+    }
   },
   setItem: (key, value) => {
     if (typeof window === 'undefined') return;
-    const cloned = JSON.stringify(value, (_k, v) => (v instanceof Set ? [...v] : v));
-    localStorage.setItem(key, cloned);
+    try {
+      const cloned = JSON.stringify(value, (_k, v) => (v instanceof Set ? [...v] : v));
+      localStorage.setItem(key, cloned);
+    } catch {
+      // Quota exceeded / private browsing — silently degrade per spec.
+    }
   },
   removeItem: (key) => {
     if (typeof window === 'undefined') return;
-    localStorage.removeItem(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // Same: silently degrade.
+    }
   },
 };
 

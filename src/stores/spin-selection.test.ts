@@ -62,4 +62,25 @@ describe('useSpinSelectionStore', () => {
     expect(sel instanceof Set).toBe(true);
     expect([...sel].sort((a, b) => a - b)).toEqual([440, 730]);
   });
+
+  it('does not throw when localStorage.setItem throws (e.g. quota exceeded)', () => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = () => {
+      throw new Error('QuotaExceededError');
+    };
+    try {
+      expect(() => useSpinSelectionStore.getState().setMany([1, 2, 3])).not.toThrow();
+      // The in-memory state still updated.
+      expect(useSpinSelectionStore.getState().selected.size).toBe(3);
+    } finally {
+      Storage.prototype.setItem = original;
+    }
+  });
+
+  it('falls back to empty selection when localStorage value is corrupt JSON', () => {
+    localStorage.setItem(SPIN_SELECTION_STORAGE_KEY, '{not valid json');
+    // Should not throw on rehydrate.
+    expect(() => useSpinSelectionStore.persist.rehydrate()).not.toThrow();
+    expect(useSpinSelectionStore.getState().selected.size).toBe(0);
+  });
 });
