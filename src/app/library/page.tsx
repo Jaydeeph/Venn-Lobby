@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, LogOut, Settings2, Users } from 'lucide-react';
+import { ArrowRight, Dices, LogOut, Settings2, Users } from 'lucide-react';
 import { ApiError, apiFetch, MissingKeyError, readJsonOrError } from '@/lib/api-client';
 import { useApiKeyHydrated, useApiKeyStore } from '@/stores/api-key';
 import { GameCard, type GameCardData } from '@/components/GameCard';
@@ -117,6 +117,13 @@ function Header({
           <Users className="h-4 w-4" aria-hidden="true" />
           Pick squad
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
+        <Link
+          href="/spin"
+          className="inline-flex items-center gap-1.5 rounded-md border border-sky-500 bg-sky-500/10 px-3 py-1.5 text-sm font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+        >
+          <Dices className="h-4 w-4" aria-hidden="true" />
+          Spin to decide
         </Link>
         <Link
           href="/settings"
