@@ -5,7 +5,6 @@ import {
   applySort,
   type SpinGame,
   type ChipState,
-  type SpinSort,
 } from './spin-filters';
 
 function game(overrides: Partial<SpinGame> = {}): SpinGame {
