@@ -515,6 +515,7 @@ function Results({
                   }))}
                   pickedAppId={pickedAppId}
                   onPick={onPickedAppIdChange}
+                  weighting="match"
                 />
                 <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                   {filtered.map((g, i) => (

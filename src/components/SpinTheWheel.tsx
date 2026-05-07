@@ -16,6 +16,7 @@ interface Props {
   items: SpinnableGame[];
   pickedAppId: number | null;
   onPick: (appId: number | null) => void;
+  weighting?: 'uniform' | 'match';
 }
 
 // Pixel width of each tile (must match the className `w-40`).
@@ -41,7 +42,7 @@ function buildReel(items: SpinnableGame[], chosen: SpinnableGame): ReelSlot[] {
   return slots;
 }
 
-export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
+export function SpinTheWheel({ items, pickedAppId, onPick, weighting = 'match' }: Props) {
   const [spinning, setSpinning] = useState(false);
   const [reel, setReel] = useState<ReelSlot[] | null>(null);
   const revealTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -73,7 +74,10 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
   if (items.length === 0) return null;
 
   const handleSpin = () => {
-    const chosen = weightedPick(items, (g) => Math.max(1, g.matchPercent));
+    const chosen =
+      weighting === 'uniform'
+        ? weightedPick(items, () => 1)
+        : weightedPick(items, (g) => Math.max(1, g.matchPercent));
     if (!chosen) return;
     const nextReel = buildReel(items, chosen);
     setReel(nextReel);
@@ -103,7 +107,8 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
       <div className="flex items-baseline justify-between">
         <h3 className="text-sm font-semibold text-zinc-200">Spin the wheel</h3>
         <p className="text-xs text-zinc-500">
-          Weighted by match score · {items.length} game{items.length === 1 ? '' : 's'} eligible
+          {weighting === 'uniform' ? 'Random pick' : 'Weighted by match score'} ·{' '}
+          {items.length} game{items.length === 1 ? '' : 's'} eligible
         </p>
       </div>
 
@@ -171,9 +176,11 @@ export function SpinTheWheel({ items, pickedAppId, onPick }: Props) {
             <p className="mt-1 truncate text-lg font-semibold text-sky-100">
               {pickedGame.name ?? `App ${pickedGame.appId}`}
             </p>
-            <p className="text-xs text-sky-300/80">
-              {Math.round(pickedGame.matchPercent)}% group match
-            </p>
+            {weighting === 'match' && (
+              <p className="text-xs text-sky-300/80">
+                {Math.round(pickedGame.matchPercent)}% group match
+              </p>
+            )}
           </div>
           <button
             type="button"
