@@ -51,12 +51,14 @@ src/
 │   │   └── validate-key/   # API key validation
 │   ├── library/            # Library view page
 │   ├── results/            # Shareable results pages (/results/:sessionId)
-│   ├── squad/              # Friend selection page
-│   └── settings/           # API key management
+│   ├── settings/           # API key management
+│   ├── spin/               # Solo spin-to-decide page
+│   └── squad/              # Friend selection page
 ├── lib/
 │   ├── steam-api.ts        # Server-side Steam API proxy
 │   ├── api-client.ts       # Client fetch wrapper (attaches API key header)
 │   ├── rate-limiter.ts     # Token bucket (server-side, GLOBAL)
+│   ├── spin-filters.ts     # Filter/sort helpers for solo spin
 │   ├── db/
 │   │   ├── schema.ts       # Drizzle schema
 │   │   └── index.ts        # Neon client
@@ -75,12 +77,16 @@ src/
 │   ├── ApiKeySetup.tsx
 │   ├── FriendCard.tsx
 │   ├── GameCard.tsx
+│   ├── LibraryStates.tsx
 │   ├── ManualSteamIdInput.tsx
+│   ├── SelectableGameCard.tsx
+│   ├── SpinSelector.tsx
 │   ├── SpinTheWheel.tsx
 │   ├── SquadResults.tsx
 │   └── VoteButton.tsx
 ├── stores/
-│   └── api-key.ts          # Zustand store wrapping localStorage
+│   ├── api-key.ts          # Zustand store wrapping localStorage
+│   └── spin-selection.ts
 └── types/
     └── steam.ts            # Shared TypeScript interfaces
 ```
