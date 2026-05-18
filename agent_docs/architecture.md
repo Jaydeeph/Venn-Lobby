@@ -61,6 +61,7 @@ src/
 │   │   └── validate-key/      API key validation stub
 │   ├── library/               User's library page
 │   ├── results/[sessionId]/   Public shareable snapshot page
+│   ├── spin/                  Solo spin-to-decide page (single-user, no squad)
 │   ├── squad/                 Friend picker
 │   │   └── ready/             Intersection results
 │   ├── settings/              API key management
@@ -71,8 +72,11 @@ src/
 │   ├── ApiKeySetup.tsx        Guided key entry
 │   ├── FriendCard.tsx         Picker row
 │   ├── GameCard.tsx           Shared across library + intersection grids
+│   ├── LibraryStates.tsx      Reusable state panels (skeleton, no-key, private, empty, error) extracted from /library and reused by /spin
 │   ├── ManualSteamIdInput.tsx SteamID64 / profile URL / vanity parser
-│   └── SpinTheWheel.tsx       Client-side reel; weighted-randomly picks one visible recommendation (weight = matchPercent); uses src/lib/weighted-pick.ts; pure visual polish on /squad/ready — no backend, no persistence; resets on filter/data change; not yet wired into /results/:sessionId
+│   ├── SelectableGameCard.tsx Click-to-toggle library card with sky-500 selected state + Check badge; mirrors GameCard visuals
+│   ├── SpinSelector.tsx       Search + filter chips (recent/multiplayer/free) + sort + grid + sticky bottom action bar (Select all visible / Clear / Spin)
+│   └── SpinTheWheel.tsx       Client-side reel. `weighting` prop: `'match'` (default — weight = matchPercent, used by /squad/ready) or `'uniform'` (used by /spin). Uses `src/lib/weighted-pick.ts`. Pure visual polish — no backend, no persistence; resets on filter/data change. Not wired into /results/:sessionId.
 ├── hooks/
 │   └── use-session.ts         React Query wrapper for /api/auth/session
 ├── lib/
@@ -88,6 +92,7 @@ src/
 │   ├── rate-limiter.ts        Module-singleton token buckets (Store 200/5min, SteamSpy 1/sec)
 │   ├── recommend-service.ts   DB-fetch + buildRecommendation orchestration (used by /api/recommend + /api/sessions)
 │   ├── sessions.ts            getSquadSession helper for shareable results
+│   ├── spin-filters.ts        Pure client-side helpers for /spin: applySearch, applyChips, applySort. Re-exports MULTIPLAYER_CATEGORY_IDS via the multiplayer chip.
 │   ├── squad-filters.ts       Pure client-side recommendation filter + sort helpers
 │   ├── steam-api.ts           Server-side Steam proxy, typed errors
 │   ├── steam-spy.ts           SteamSpy API client (optional, null on failure)
@@ -102,7 +107,8 @@ src/
 │       ├── recommend.ts       Orchestrator: profiles → candidates → score → serialise
 │       └── types.ts           Shared algorithm types
 ├── stores/
-│   └── api-key.ts             Zustand persisted store + useApiKeyHydrated()
+│   ├── api-key.ts             Zustand persisted store + useApiKeyHydrated()
+│   └── spin-selection.ts      Zustand persisted store of selected appIds (Set<number>) + useSpinSelectionHydrated(). Custom PersistStorage serialises Set as array. Storage key: `vennlobby_spin_selection`.
 └── types/
     └── steam.ts               Shared Steam response types
 

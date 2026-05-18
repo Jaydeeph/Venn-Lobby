@@ -39,7 +39,8 @@ rate limit, 502 for upstream (Steam) failure, 500 for unknown.
 | Path              | File                                  | Notes                                                    |
 |-------------------|---------------------------------------|----------------------------------------------------------|
 | `/`               | `src/app/page.tsx`                    | Landing + `ApiKeySetup` OR `KeyReadyPanel` depending on state |
-| `/library`        | `src/app/library/page.tsx`            | React Query on `/api/library/me`, header has `Pick squad →` CTA |
+| `/library`        | `src/app/library/page.tsx`            | React Query on `/api/library/me`. Header CTAs: `Spin to decide →` and `Pick squad →`. State panels extracted to `src/components/LibraryStates.tsx`. |
+| `/spin`           | `src/app/spin/page.tsx`               | Solo flow: reuses `['library', 'me']` React Query key for cache hit. Renders `SpinSelector` + `SpinTheWheel weighting="uniform"` once ≥2 selected. Selection persisted in `vennlobby_spin_selection` localStorage; stale appIds pruned via `useEffect` after hydration. Uses `LibraryStates` for skeleton/no-key/private/empty/error. |
 | `/squad`          | `src/app/squad/page.tsx`              | Friend picker grid + manual input + fixed action bar |
 | `/squad/ready`    | `src/app/squad/ready/page.tsx`        | Reads `?ids=A,B,C`, POSTs `/api/squad/find-games`, renders intersection |
 | `/results/:sessionId` | `src/app/results/[sessionId]/page.tsx` | Public snapshot page. Reads `squad_sessions` row via `getSquadSession`. Uses `generateMetadata` for OG / Twitter Card tags pointing at the top recommendation's Steam header. Returns 404 on missing/expired. |
@@ -55,3 +56,11 @@ rate limit, 502 for upstream (Steam) failure, 500 for unknown.
   `/api/auth/session`.
 - `useApiKeyStore`, `useApiKeyHydrated` (`src/stores/api-key.ts`) — see
   `agent_docs/gotchas.md` for the hydration dance.
+- `useSpinSelectionStore`, `useSpinSelectionHydrated` (`src/stores/spin-selection.ts`)
+  — same hydration pattern as `api-key`, plus a custom `PersistStorage` that
+  serialises the `selected: Set<number>` as an array (Sets aren't
+  JSON-serialisable). All localStorage operations are try/caught for graceful
+  degradation under quota errors / private browsing.
+- `applySearch` / `applyChips` / `applySort` (`src/lib/spin-filters.ts`) —
+  pure helpers for the `/spin` UI. Composed in one `useMemo` on each render
+  of `SpinSelector`.

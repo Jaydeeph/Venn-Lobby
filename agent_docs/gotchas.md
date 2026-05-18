@@ -42,6 +42,19 @@ of these areas.
   around `onFinishHydration`). This avoids the "initial client read has
   localStorage but server renders null" mismatch. See
   `src/stores/api-key.ts:19-42` and `src/app/providers.tsx`.
+- **Sets aren't JSON-serialisable**: `JSON.stringify(new Set([1]))` is
+  `"{}"`, so Zustand's default `createJSONStorage` silently drops Set
+  contents. For `Set<T>`-shaped state (e.g. `spin-selection.ts`'s
+  `selected: Set<number>`), provide a custom `PersistStorage<...>` that
+  serialises the Set as an array via a JSON replacer and rehydrates it
+  back to a Set in the `merge` callback. Wrap all three storage methods
+  (`getItem`/`setItem`/`removeItem`) in try/catch — quota errors and
+  private-browsing throws will otherwise propagate into render. Reference:
+  `src/stores/spin-selection.ts`.
+- **Mutating a Set in place doesn't notify subscribers**: every action that
+  changes a persisted Set must produce a *new* Set instance (e.g.
+  `set({ selected: new Set(prev).add(id) })`) or React Query / Zustand
+  selectors will not re-render.
 - **Dark Reader and other browser extensions** mutate the DOM before React
   hydrates (they inject `data-darkreader-*` on `<html>` and `<svg>`s). We
   add `suppressHydrationWarning` on `<html>` in `src/app/layout.tsx`. This
@@ -92,6 +105,15 @@ of these areas.
   "LCP: add loading=eager" warning. Pattern: `priority={i < 4}` in the
   map — see `src/app/library/page.tsx` and `src/app/squad/ready/page.tsx`.
 
+## Testing
+
+- **Vitest env is global `node`** (see `vitest.config.ts`). Tests that need
+  a DOM (e.g. localStorage, `window`) should use a *per-file* override
+  rather than flipping the global, so the cheap node-env tests stay fast.
+  Add `// @vitest-environment jsdom` as the first line of the test file
+  and add `jsdom` to `devDependencies`. Reference:
+  `src/stores/spin-selection.test.ts:1`.
+
 ## Ops
 
 - **Dev servers orphan on Ctrl-C / `TaskStop`** on Windows — npm dies but the
@@ -133,6 +155,13 @@ a route or an `src/lib/algorithm/*.ts` file:
   by reading the handler's imports: if it doesn't call `extractApiKey`,
   the API key column is `No`. Confirm against `agent_docs/routes.md`
   which is updated per-session.
+
+## React Query cache sharing across pages
+
+- Pages that need the same Steam data should reuse the same query key so
+  navigation hits the cache instead of re-fetching. `/library` and `/spin`
+  both use `['library', 'me']` against `/api/library/me`. Don't invent a
+  per-page suffix unless the data shape genuinely differs.
 
 ## PowerShell on Windows
 
